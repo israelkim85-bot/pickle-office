@@ -787,7 +787,7 @@
           '<span class="oc-av sm" style="background:' + esc(a.color) + '">' + a.emoji + avatarImg(a) +
             '<i class="oc-dot' + (a.online ? ' on' : '') + '"></i></span>' +
           '<div class="tc-body"><div class="tc-name">' + esc(a.displayName) + '</div>' +
-            '<div class="tc-job">' + esc(m.job) + (m.etc ? '<span class="tc-etc">' + esc(m.etc) + '</span>' : '') + '</div>' +
+            '<div class="tc-job">' + esc(m.job) + (m.etc ? '<span class="tc-etc">· ' + esc(m.etc) + '</span>' : '') + '</div>' +
           '</div></div>';
       }).join('') +
       '</div>' +
