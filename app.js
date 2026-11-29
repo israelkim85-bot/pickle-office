@@ -16,8 +16,9 @@
   const AGENT_META = {
     pickle:  { emoji: '🧡', color: '#fbe6cd', name: '피',        role: '민수님 전용 비서 · 사역·일상 총괄' },
     muse:    { emoji: '🖥️', color: '#e6e9f7', name: '뮤즈',     role: 'PC 오케스트레이션 총괄' },
-    muse3:   { emoji: '📱', color: '#e4ecf8', name: '뮤쓰리',    role: '스톡·이모티콘·블로그 채널' },
+    muse3:   { emoji: '📱', color: '#e4ecf8', name: '뮤쓸',      role: '스톡·이모티콘·블로그 채널' },
     musech:  { emoji: '💠', color: '#e2f2f4', name: '뮤츠',      role: '콘텐츠·채널 운영' },
+    muse4:   { emoji: '🟣', color: '#ede9fe', name: '뮤포',      role: '멀티플레이어 · 식스맨 백업' },
     keyring: { emoji: '🔑', color: '#f7ebe4', name: '키링',      role: '설문·기프티콘·주문/배송' },
     buoy:    { emoji: '🛟', color: '#e9f0e6', name: '부이',      role: '재정·지원금·출석체크' },
     cue:     { emoji: '🎬', color: '#dbeafe', name: '큐',        role: '영상·로고스 조사' },
@@ -73,7 +74,7 @@
   const pad = function (n) { return (n < 10 ? '0' : '') + n; };
 
   /* 에이전트 아이콘 아바타 — 아이콘 이미지를 깔고, 로드 실패 시 기존 이모지가 그대로 보인다 */
-  const AVATAR_V = '15-1';
+  const AVATAR_V = '16-2';
   function avatarSrc(id) { return 'icons/agents/' + encodeURIComponent(id) + '.png?v=' + AVATAR_V; }
   function avatarImg(a, cls) {
     if (!a || !a.id || a.id === 'boss') return '';

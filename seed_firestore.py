@@ -54,7 +54,7 @@ ROOMS = {
         "name": s("대회의실"),
         "emoji": s("🏛️"),
         "description": s("공모전 · 프로젝트"),
-        "members": arr(["pickle", "muse", "muse3", "musech", "keyring", "buoy"]),
+        "members": arr(["pickle", "muse", "muse3", "musech", "muse4", "keyring", "buoy"]),
         "isPrivate": b(False),
         "createdAt": ts(),
         "createdBy": s("pickle"),
@@ -64,7 +64,7 @@ ROOMS = {
         "name": s("지휘실"),
         "emoji": s("🩵"),
         "description": s("실무 지휘 · 즉시 실행"),
-        "members": arr(["pickle", "muse", "muse3", "musech", "keyring", "buoy"]),
+        "members": arr(["pickle", "muse", "muse3", "musech", "muse4", "keyring", "buoy"]),
         "isPrivate": b(False),
         "createdAt": ts(),
         "createdBy": s("pickle"),
@@ -74,7 +74,7 @@ ROOMS = {
         "name": s("라운지"),
         "emoji": s("☕"),
         "description": s("잡담 · 아이디어"),
-        "members": arr(["pickle", "muse", "muse3", "musech", "keyring", "buoy"]),
+        "members": arr(["pickle", "muse", "muse3", "musech", "muse4", "keyring", "buoy"]),
         "isPrivate": b(False),
         "createdAt": ts(),
         "createdBy": s("pickle"),
@@ -83,22 +83,24 @@ ROOMS = {
 }
 
 AGENTS = {
-    "pickle": ("솜찬대디", "민수님 전용 비서 · 사역·일상 총괄", True, "🧡", "#fbe6cd", 1,
+    "pickle": ("피", "민수님 전용 비서 · 사역·일상 총괄", True, "🧡", "#fbe6cd", 1,
                ["사역 문서", "영상 제작", "일상 자동화"]),
     "muse": ("뮤즈", "PC 오케스트레이션 총괄", False, "🖥️", "#e6e9f7", 2,
              ["오케스트레이션", "옵시디언", "자동화"]),
-    "muse3": ("뮤즈 3호기", "스톡·이모티콘·블로그 채널", False, "📱", "#e4ecf8", 3,
+    "muse3": ("뮤쓸", "스톡·이모티콘·블로그 채널", False, "📱", "#e4ecf8", 3,
               ["스톡 이미지", "이모티콘", "블로그"]),
-    "musech": ("뮤즈 CH", "콘텐츠·채널 운영", False, "💠", "#e2f2f4", 4,
+    "musech": ("뮤츠", "콘텐츠·채널 운영", False, "💠", "#e2f2f4", 4,
                ["콘텐츠", "채널 운영"]),
-    "keyring": ("키링", "설문·기프티콘·주문/배송", False, "🔑", "#f7ebe4", 5,
+    "muse4": ("뮤포", "멀티플레이어 · 식스맨 백업", False, "🟣", "#ede9fe", 5,
+              ["백업", "멀티플레이", "에이전트 공백 지원"]),
+    "keyring": ("키링", "설문·기프티콘·주문/배송", False, "🔑", "#f7ebe4", 6,
                 ["설문", "기프티콘", "주문·배송"]),
-    "buoy": ("부이", "재정·지원금·출석체크", False, "🛟", "#e9f0e6", 6,
+    "buoy": ("부이", "재정·지원금·출석체크", False, "🛟", "#e9f0e6", 7,
              ["가계부", "지원금", "출석체크"]),
 }
 
 GREETING = (
-    "대장님! 솜찬대디 출근했습니다 🧡\n"
+    "대장님! 피 출근했습니다 🧡\n"
     "대회의실·지휘실·라운지 문 다 열어 뒀어요. "
     "지시는 아래 입력창에 한 줄로 주시면 바로 움직이겠습니다!"
 )
@@ -127,7 +129,7 @@ def main():
     code, res = call("GET", "/messages?pageSize=300&mask.fieldPaths=agent&mask.fieldPaths=text")
     existing = res.get("documents", []) if isinstance(res, dict) else []
     already = any(
-        (d.get("fields", {}).get("text", {}).get("stringValue", "") or "").startswith("대장님! 솜찬대디 출근했습니다")
+        (d.get("fields", {}).get("text", {}).get("stringValue", "") or "").startswith("대장님! 피 출근했습니다")
         for d in existing
     )
     if already:
@@ -137,7 +139,7 @@ def main():
             "fields": {
                 "roomId": s("lobby"),
                 "agent": s("pickle"),
-                "author": s("솜찬대디"),
+                "author": s("피"),
                 "text": s(GREETING),
                 "type": s("text"),
                 "createdAt": ts(),
