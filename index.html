@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=16-2">
+<link rel="stylesheet" href="styles.css?v=16-3">
 </head>
 <body>
 
@@ -84,8 +84,10 @@
     <section class="card view" id="view-map" hidden>
       <div class="card-head">
         <h2>🗺️ 오피스 맵</h2>
-        <p class="card-sub">에이전트 근무 위치와 접속 상태</p>
+        <p class="card-sub">수뇌 · 영상팀 편성과 전체 플로어</p>
       </div>
+      <div class="org" id="orgChart"></div>
+      <h3 class="sub-title">🏢 전체 플로어 <span class="sub-note">에이전트별 근무 위치·접속 상태</span></h3>
       <div class="floor" id="floorMap"></div>
       <div class="legend">
         <span><i class="bulb on"></i>근무 중</span>
@@ -207,6 +209,6 @@
 
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
-<script src="app.js?v=16-2"></script>
+<script src="app.js?v=16-3"></script>
 </body>
 </html>

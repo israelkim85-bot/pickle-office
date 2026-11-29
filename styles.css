@@ -382,6 +382,91 @@ body.dim .floor-node{background:#2b3d32;border-color:#405844}
 .legend{display:flex;gap:16px;justify-content:center;padding:10px 0 20px;font-size:12px;color:var(--ink-3)}
 .legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
 .bulb.on{background:var(--green)}
+
+/* 맵 — 수뇌·영상팀 조직도 (2026-11-29 편성) */
+.sub-note{margin-left:6px;font-size:11px;font-weight:600;color:var(--ink-3)}
+.org{margin:12px 16px 0;display:flex;flex-direction:column;gap:10px}
+.org-block{
+  border:1px solid var(--line);border-radius:20px;padding:12px;
+  background:linear-gradient(180deg,#f8fbf5,#eef5ea);
+}
+body.dim .org-block{background:linear-gradient(180deg,#24362b,#1f2f25);border-color:#35493b}
+.org-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px 8px}
+.org-head h3{margin:0;font-size:13.5px;font-weight:800;letter-spacing:-.2px;color:var(--ink)}
+.org-note{
+  flex:0 0 auto;font-size:10.5px;font-weight:700;color:var(--mint-ink);
+  background:var(--mint);border-radius:999px;padding:3px 8px;white-space:nowrap;
+}
+body.dim .org-note{background:#2d4338;color:#a8c9b4}
+.org-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.org-card{
+  display:flex;align-items:center;gap:8px;min-width:0;
+  background:#fdfefb;border:1px solid var(--line);border-radius:14px;padding:8px 9px;
+  box-shadow:var(--shadow-sm);
+}
+body.dim .org-card{background:#2b3d32;border-color:#405844}
+.org-card.is-lead{grid-column:1/-1;border-color:#c9b8f0;background:linear-gradient(180deg,#f8f5ff,#efe9fe)}
+body.dim .org-card.is-lead{background:linear-gradient(180deg,#332c4a,#2a2440);border-color:#6a5a94}
+.oc-av{
+  position:relative;flex:0 0 32px;width:32px;height:32px;border-radius:10px;
+  display:grid;place-items:center;font-size:16px;overflow:hidden;
+}
+.oc-av.sm{flex-basis:28px;width:28px;height:28px;border-radius:9px;font-size:14px}
+.oc-av.lg{flex-basis:44px;width:44px;height:44px;border-radius:14px;font-size:21px}
+.oc-dot{
+  position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;
+  background:#b9cbb6;border:2px solid #fdfefb;
+}
+body.dim .oc-dot{border-color:#2b3d32}
+.oc-dot.on{background:var(--green)}
+.oc-body{min-width:0;flex:1}
+.oc-top{display:flex;align-items:center;gap:5px;min-width:0}
+.oc-name{font-size:13px;font-weight:800;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oc-badge{
+  flex:0 0 auto;font-size:9.5px;font-weight:800;letter-spacing:-.2px;
+  color:var(--mint-ink);background:var(--mint);border-radius:6px;padding:2px 5px;white-space:nowrap;
+}
+.oc-badge.is-lead{color:#5b3fa8;background:#e6dcfb}
+body.dim .oc-badge{background:#2d4338;color:#a8c9b4}
+body.dim .oc-badge.is-lead{background:#3d3260;color:#cbb8f5}
+.oc-role{font-size:10.5px;color:var(--ink-3);margin-top:1px;line-height:1.35;overflow-wrap:anywhere}
+.oc-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.oc-tag{font-size:9.5px;font-weight:700;color:var(--ink-2);background:var(--card-2);border-radius:6px;padding:1px 5px}
+
+/* 영상팀 — 팀장 강조 + 팀원 카드 */
+.team-leader{
+  display:flex;align-items:center;gap:10px;
+  background:#fdfefb;border:1px solid #c9b8f0;border-radius:16px;padding:10px 11px;
+  box-shadow:0 6px 16px rgba(91,63,168,.10);
+}
+body.dim .team-leader{background:#332c4a;border-color:#6a5a94}
+.team-leader .oc-name{font-size:14.5px}
+.team-leader .oc-role{font-size:11px;color:var(--ink-2)}
+.tl-note{margin-top:3px;font-size:10px;font-weight:700;color:#6d55b8;line-height:1.35}
+body.dim .tl-note{color:#c2b0ef}
+.team-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:8px}
+.team-chip{
+  display:flex;align-items:center;gap:7px;min-width:0;
+  background:#fdfefb;border:1px solid var(--line);border-radius:12px;padding:7px 8px;
+}
+body.dim .team-chip{background:#2b3d32;border-color:#405844}
+.tc-body{min-width:0}
+.tc-name{font-size:12px;font-weight:800;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tc-job{font-size:10px;color:var(--ink-3);margin-top:1px;line-height:1.35}
+.tc-etc{margin-left:4px;font-weight:700;color:var(--mint-ink)}
+body.dim .tc-etc{color:#a8c9b4}
+.org-foot{margin:9px 2px 0;font-size:10.5px;line-height:1.5;color:var(--ink-3)}
+
+/* 플로어 카드 — 팀 배지 */
+.floor-node > div{min-width:0;flex:1}
+.floor-node .fn-name{display:flex;align-items:center;gap:4px;min-width:0}
+.fn-tag{
+  flex:0 0 auto;font-size:9px;font-weight:800;letter-spacing:-.2px;
+  color:var(--mint-ink);background:var(--mint);border-radius:5px;padding:1px 4px;
+}
+.fn-tag.is-lead{color:#5b3fa8;background:#e6dcfb}
+body.dim .fn-tag{background:#2d4338;color:#a8c9b4}
+body.dim .fn-tag.is-lead{background:#3d3260;color:#cbb8f5}
 .bulb.idle{background:#b9cbb6}
 
 /* 대시보드 */

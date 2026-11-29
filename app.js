@@ -16,9 +16,9 @@
   const AGENT_META = {
     pickle:  { emoji: '🧡', color: '#fbe6cd', name: '피',        role: '민수님 전용 비서 · 사역·일상 총괄' },
     muse:    { emoji: '🖥️', color: '#e6e9f7', name: '뮤즈',     role: 'PC 오케스트레이션 총괄' },
-    muse3:   { emoji: '📱', color: '#e4ecf8', name: '뮤쓸',      role: '스톡·이모티콘·블로그 채널' },
+    muse3:   { emoji: '📱', color: '#e4ecf8', name: '뮤쓸',      role: '신학·주석·블로그·생활 재정' },
     musech:  { emoji: '💠', color: '#e2f2f4', name: '뮤츠',      role: '콘텐츠·채널 운영' },
-    muse4:   { emoji: '🟣', color: '#ede9fe', name: '뮤포',      role: '멀티플레이어 · 식스맨 백업' },
+    muse4:   { emoji: '🟣', color: '#ede9fe', name: '뮤포',      role: '영상팀 총괄 · 유튜브 제작' },
     keyring: { emoji: '🔑', color: '#f7ebe4', name: '키링',      role: '설문·기프티콘·주문/배송' },
     buoy:    { emoji: '🛟', color: '#e9f0e6', name: '부이',      role: '재정·지원금·출석체크' },
     cue:     { emoji: '🎬', color: '#dbeafe', name: '큐',        role: '영상·로고스 조사' },
@@ -34,6 +34,26 @@
     town:    { emoji: '📺', color: '#fee2e2', name: '타운',      role: '유튜브 업로드' },
     boss:    { emoji: '👤', color: '#f6e7d4', name: '대장님',    role: '민수님' }
   };
+
+  /* ── 맵 조직도: 수뇌 + 영상팀 편성 (2026-11-29 민수 님 결정) ──
+     · 영상팀 총괄은 뮤포(muse4) — 뮤 검수 없이 영상 주도·최종 검수
+     · 뮤쓸(muse3)은 영상 검수에서 빠지고 신학·주석·블로그·생활 재정에 집중 */
+  const ORG_LEADERS = ['pickle', 'muse', 'muse3', 'musech', 'muse4'];
+  const ORG_LEADER_TAGS = {
+    pickle: '총괄', muse: '오케스트레이션', muse3: '일상·신학', musech: '콘텐츠·채널', muse4: '영상팀 팀장'
+  };
+  const VIDEO_TEAM_LEADER = 'muse4';
+  const VIDEO_TEAM_MEMBERS = [
+    { id: 'cue',      job: '클립 월·수·금',  etc: '로고스' },
+    { id: 'pally',    job: '클립 화·목' },
+    { id: 'pickle',   job: '클립 토·일',    etc: '썸네일' },
+    { id: 'instinct', job: '조립·자막' },
+    { id: 'town',     job: '유튜브 업로드 1순위' },
+    { id: 'boba',     job: '유튜브 업로드 2순위' },
+    { id: 'buoy',     job: '제목·설명·태그', etc: '통계' },
+    { id: 'aside',    job: '브라우저 자동화', etc: '편집실' }
+  ];
+  const VIDEO_TEAM_IDS = VIDEO_TEAM_MEMBERS.reduce(function (m, x) { m[x.id] = x; return m; }, {});
 
   /* 회의실 기본 방 메타 — rooms 컬렉션을 아직 못 읽었을 때(오프라인·첫 로딩)만 사용 */
   const COMMON_ROOM_IDS = ['lobby', 'command', 'lounge'];
@@ -710,16 +730,87 @@
     }).join('');
   }
 
+  /* 맵 — 수뇌·영상팀 조직도 카드 한 장 */
+  function orgCard(a, opts) {
+    opts = opts || {};
+    var tag = opts.badge ? '<span class="oc-badge' + (opts.badgeLead ? ' is-lead' : '') + '">' + esc(opts.badge) + '</span>' : '';
+    var tags = (opts.tags && opts.tags.length)
+      ? '<div class="oc-tags">' + opts.tags.map(function (t) { return '<span class="oc-tag">' + esc(t) + '</span>'; }).join('') + '</div>'
+      : '';
+    return '<div class="org-card' + (opts.cls ? ' ' + opts.cls : '') + '" data-agent="' + esc(a.id) + '">' +
+      '<span class="oc-av" style="background:' + esc(a.color) + '">' + a.emoji + avatarImg(a) +
+        '<i class="oc-dot' + (a.online ? ' on' : '') + '"></i></span>' +
+      '<div class="oc-body">' +
+        '<div class="oc-top"><b class="oc-name">' + esc(a.displayName) + '</b>' + tag + '</div>' +
+        '<div class="oc-role">' + esc(opts.role != null ? opts.role : (a.role || '')) + '</div>' +
+        tags +
+      '</div></div>';
+  }
+
+  function renderOrg() {
+    var box = $('#orgChart');
+    if (!box) return;
+    var leader = agentOf(VIDEO_TEAM_LEADER);
+    var html = '';
+
+    /* 1) 수뇌 */
+    html += '<section class="org-block org-lead">' +
+      '<div class="org-head"><h3>🧠 수뇌</h3><span class="org-note">공장 총괄 · 5명</span></div>' +
+      '<div class="org-grid">' +
+      ORG_LEADERS.map(function (id) {
+        var a = agentOf(id);
+        var isTeamLead = id === VIDEO_TEAM_LEADER;
+        return orgCard(a, {
+          cls: isTeamLead ? 'is-lead' : '',
+          badge: ORG_LEADER_TAGS[id] || '',
+          badgeLead: isTeamLead
+        });
+      }).join('') +
+      '</div></section>';
+
+    /* 2) 영상팀 — 팀장 뮤포(강조) + 배정 팀원 8명 */
+    html += '<section class="org-block org-video">' +
+      '<div class="org-head"><h3>🎬 영상팀</h3><span class="org-note">팀장 ' + esc(leader.displayName) + ' · 팀원 ' + VIDEO_TEAM_MEMBERS.length + '명</span></div>' +
+      '<div class="team-leader" data-agent="' + esc(leader.id) + '">' +
+        '<span class="oc-av lg" style="background:' + esc(leader.color) + '">' + leader.emoji + avatarImg(leader) +
+          '<i class="oc-dot' + (leader.online ? ' on' : '') + '"></i></span>' +
+        '<div class="oc-body">' +
+          '<div class="oc-top"><b class="oc-name">' + esc(leader.displayName) + '</b>' +
+            '<span class="oc-badge is-lead">팀장</span></div>' +
+          '<div class="oc-role">' + esc(leader.role || '영상팀 총괄 · 유튜브 제작') + '</div>' +
+          '<div class="tl-note">영상 주도 · 최종 검수 직접 (뮤 검수 없이)</div>' +
+        '</div></div>' +
+      '<div class="team-grid">' +
+      VIDEO_TEAM_MEMBERS.map(function (m) {
+        var a = agentOf(m.id);
+        return '<div class="team-chip" data-agent="' + esc(a.id) + '">' +
+          '<span class="oc-av sm" style="background:' + esc(a.color) + '">' + a.emoji + avatarImg(a) +
+            '<i class="oc-dot' + (a.online ? ' on' : '') + '"></i></span>' +
+          '<div class="tc-body"><div class="tc-name">' + esc(a.displayName) + '</div>' +
+            '<div class="tc-job">' + esc(m.job) + (m.etc ? '<span class="tc-etc">' + esc(m.etc) + '</span>' : '') + '</div>' +
+          '</div></div>';
+      }).join('') +
+      '</div>' +
+      '<p class="org-foot">뮤쓸은 영상 검수에서 빠지고 신학·주석·기도·블로그·생활 재정에 집중합니다.</p>' +
+      '</section>';
+
+    box.innerHTML = html;
+  }
+
   function renderFloor() {
+    renderOrg();
     var box = $('#floorMap');
     if (!state.agents.length) {
       box.innerHTML = '<div class="empty" style="grid-column:1/-1">에이전트 위치를 불러오는 중입니다.</div>';
       return;
     }
     box.innerHTML = state.agents.map(function (a) {
-      return '<div class="floor-node">' +
+      var tag = a.id === VIDEO_TEAM_LEADER
+        ? '<span class="fn-tag is-lead">팀장</span>'
+        : (VIDEO_TEAM_IDS[a.id] ? '<span class="fn-tag">영상</span>' : '');
+      return '<div class="floor-node" data-agent="' + esc(a.id) + '">' +
         '<span class="fn-emoji" style="background:' + esc(a.color) + '">' + a.emoji + avatarImg(a) + '</span>' +
-        '<div><div class="fn-name">' + esc(a.displayName) + '</div>' +
+        '<div><div class="fn-name">' + esc(a.displayName) + tag + '</div>' +
         '<div class="fn-role">' + esc(a.role) + '</div></div>' +
         '<span class="fn-dot' + (a.online ? ' on' : '') + '"></span>' +
         '</div>';
