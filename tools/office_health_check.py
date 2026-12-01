@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""뮤즈 공장 오피스 자가 점검(주간 스캔용).
+
+배포된 PWA와 로컬 소스가 같은 버전을 가리키는지, 앱 셸이 살아 있는지 확인한다.
+외부 라이브러리 없이 표준 라이브러리만 쓴다.
+
+사용:
+  python3 office_web/tools/office_health_check.py            # 로컬 + 사이트 점검
+  python3 office_web/tools/office_health_check.py --offline  # 사이트 점검 생략(네트워크 없이)
+  python3 office_web/tools/office_health_check.py --json     # 기계가 읽기 좋은 출력
+
+종료 코드: 0 = 모두 통과, 1 = 손볼 것 있음(배포 필요·버전 불일치 등)
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+SITE = "https://israelkim85-bot.github.io/pickle-office/"
+ROOT = Path(__file__).resolve().parents[1]  # office_web/
+CHECKS: list[dict] = []
+
+
+def add(name: str, ok: bool, detail: str = "") -> None:
+    CHECKS.append({"name": name, "ok": bool(ok), "detail": detail})
+
+
+def read(p: Path) -> str:
+    return p.read_text(encoding="utf-8")
+
+
+def check_local_versions() -> None:
+    html = read(ROOT / "index.html")
+    sw = read(ROOT / "sw.js")
+    app = read(ROOT / "app.js")
+
+    css_v = re.findall(r"styles\.css\?v=([\w.-]+)", html)
+    app_v = re.findall(r"app\.js\?v=([\w.-]+)", html)
+    cache_v = re.findall(r"muse-office-(v[\w.-]+)", sw)
+    add("index.html이 styles.css 버전을 붙인다", bool(css_v), css_v[0] if css_v else "없음")
+    add("index.html이 app.js 버전을 붙인다", bool(app_v), app_v[0] if app_v else "없음")
+    add("sw.js 캐시 이름에 버전이 있다", bool(cache_v), cache_v[0] if cache_v else "없음")
+    if css_v and app_v:
+        add("styles.css와 app.js 버전이 같다", css_v[0] == app_v[0], f"{css_v[0]} / {app_v[0]}")
+
+    # 앱이 쓰는 Firestore 컬렉션과 README 스키마가 어긋나지 않는지(대표 컬렉션만)
+    used = set(re.findall(r"collection\('([a-z_]+)'\)", app))
+    add("앱이 쓰는 컬렉션을 읽었다", bool(used), ", ".join(sorted(used)))
+    for col in ("acks", "messages", "agents"):
+        add(f"컬렉션 {col} 사용 확인", col in used)
+    add("위험한 seed 재실행 안내가 README에 있다", "seed_firestore.py" in read(ROOT / "README.md"))
+
+
+def check_site() -> None:
+    try:
+        req = urllib.request.Request(SITE, headers={"User-Agent": "muse-office-health/1.0"})
+        with urllib.request.urlopen(req, timeout=15) as res:
+            body = res.read().decode("utf-8", "replace")
+            add("배포 사이트 응답 200", res.status == 200, f"HTTP {res.status}")
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        add("배포 사이트 응답 200", False, f"접속 실패: {exc}")
+        return
+
+    local_css = re.findall(r"styles\.css\?v=([\w.-]+)", read(ROOT / "index.html"))
+    live_css = re.findall(r"styles\.css\?v=([\w.-]+)", body)
+    if local_css and live_css:
+        add("배포본이 최신 버전을 가리킨다", local_css[0] == live_css[0], f"로컬 {local_css[0]} / 배포 {live_css[0]}")
+        add("배포본이 오피스 앱이다", "뮤즈 공장" in body, "")
+
+
+def check_recent_changes() -> None:
+    """배포 전 로컬 완제 상태인지: 마지막 커밋과 작업 트리 비교는 git이 있을 때만."""
+    import shutil
+    import subprocess
+
+    if not shutil.which("git") or not (ROOT / ".git").exists():
+        add("git 상태 확인", False, "git 없음 또는 저장소 아님")
+        return
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(ROOT), "status", "--porcelain"],
+            capture_output=True, text=True, timeout=20, check=False,
+        ).stdout.strip()
+        add("배포 전 확인: 작업 트리 상태", True, out.replace("\n", " | ") if out else "변경 없음(배포본과 같음)")
+    except (subprocess.SubprocessError, OSError) as exc:
+        add("git 상태 확인", False, str(exc))
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--offline", action="store_true", help="사이트 점검 생략")
+    ap.add_argument("--json", action="store_true", help="JSON으로 출력")
+    args = ap.parse_args()
+
+    check_local_versions()
+    check_recent_changes()
+    if not args.offline:
+        check_site()
+
+    failed = [c for c in CHECKS if not c["ok"]]
+    if args.json:
+        print(json.dumps({"checks": CHECKS, "failed": len(failed)}, ensure_ascii=False, indent=2))
+    else:
+        for c in CHECKS:
+            print(("PASS  " if c["ok"] else "FAIL  ") + c["name"] + ("  → " + c["detail"] if c["detail"] else ""))
+        print(f"\n총 {len(CHECKS)}개 · 실패 {len(failed)}")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

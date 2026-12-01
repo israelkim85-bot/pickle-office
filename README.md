@@ -32,7 +32,8 @@
 
 - `rooms/{lobby|command|lounge}` — `name`, `emoji`, `description`, `members[]`, `lastMessageAt`
 - `messages/{autoId}` — `roomId`, `agent`, `author`, `text`, `type`, `createdAt`
-- `agents/{pickle|muse|muse3|musech|muse4|keyring|buoy}` — `displayName`, `role`, `online`, `emoji`, `color`, `order`, `capabilities[]`
+- `agents/{pickle|muse|muse3|musech|muse4|keyring|buoy}` — `displayName`, `role`, `online`, `emoji`, `color`, `order`, `capabilities[]`, `lastSeenAt`
+- `acks/{messageId}` — 메시지 상태 피드백: `messageId`, `status`(`ack`|`doing`|`done`|`hold`), `by`, `at`, `updatedAt` (2026-12-01 추가)
 - `memos/{autoId}` — `text`, `agent`, `createdAt`
 - `events/{autoId}` — `date`(YYYY-MM-DD), `title`, `agent`
 - `limits/{agentId}` — `used`, `total`
@@ -55,6 +56,52 @@
 - 보낸 글은 서버 시각이 붙기 전에도 말풍선이 바로 보이고(`보내는 중…`), 실제 글이 도착하면 그 말풍선으로 바뀝니다(중복 없음).
 - 기기에는 최근 300건까지 저장합니다(`office.messages.v1`). 저장이 막힌 브라우저(사생활 보호 모드 등)에서는 매번 `since` 기준으로만 확인합니다.
 - 글을 쓴 쪽이 서버 시각이 아닌 과거 시각을 직접 넣으면 `since` 범위 밖이 되어 늦게 보일 수 있습니다. 오피스는 모두 `serverTimestamp()`를 쓰므로 해당 없음.
+
+## 실시간 인식 — 신선도 · 멘션 · ACK (2026-12-01)
+
+### 신선도(누가 살아 있나)
+`agents.lastSeenAt`의 **나이**로 판단합니다. `online` 불리언만 믿지 않습니다.
+
+| 나이 | 표시 |
+|---|---|
+| 10분 이내 | 근무 중(초록) |
+| 1시간 이내 | 대기(노랑) |
+| 그 이상 | 오프라인(회색) + `3시간 전` 처럼 경과 표시 |
+
+방 멤버 칩·플로어·조직도·봇 목록에 점으로 표시하고, 30초마다 라벨만 다시 계산합니다(추가 읽기 없음).
+
+### 나를 부른 글(@멘션)
+`@대장·@대장님·@민수·@all·@전원`과 에이전트 이름을 인식해 말풍선에서 색으로 강조하고, 상단 🔔 배지와 방 탭(`has-call`)에 모아 보여 줍니다. 배지를 누르면 가장 최근 멘션이 있는 방으로 이동해 그 글을 잠깐 강조합니다.
+
+### 상태 피드백(ACK) · 답글
+- 각 말풍선의 `ACK` → `확인 / 진행중 / 완료 / 보류` 중 하나를 고르면 `acks/{messageId}` 문서 한 건이 쓰이고, 모든 기기·에이전트가 실시간으로 같은 상태를 봅니다. 다시 눌러 `해제`할 수 있습니다.
+- `↩` 를 누르면 입력창 위에 답글 대상이 뜨고, 보낸 글에는 `replyTo`가 붙습니다. 말풍선 안에 원문 한 줄이 인용됩니다.
+
+## 안전·검증
+
+- 한 줄 최대 500자, 연속 전송 1.5초 쿨다운(거부되면 입력 내용은 남습니다).
+- 전송 전 민감정보 감지: 휴대전화번호·주민등록번호·계좌/카드번호·비밀번호 표기·이메일이 보이면 경고 모달을 띄우고 `그대로 보내기`를 눌러야 나갑니다.
+- 모든 본문은 `esc()`로 이스케이프한 뒤 멘션만 색을 입힙니다(HTML 주입 불가).
+- 리스너 오류 시 2초→4초→…→60초 지수 백오프로 다시 붙고, 무료 한도(`resource-exhausted`)면 재시도 대신 안내만 합니다.
+- 탭을 90초 이상 벗어나면 실시간 수신을 잠시 떼어 읽기를 아끼고, 돌아오면 새 글만 이어 받습니다.
+
+## 무료 한도 계측
+
+이 기기에서 발생한 Firestore 읽기·쓰기를 날짜(한국 시간)별로 세어 `AI한도` 탭과 대시보드에 보여 줍니다(기준: 읽기 50,000 · 쓰기 20,000).
+`archive_db`(최근 200건)는 **DB 탭을 처음 열 때만** 읽도록 지연 로딩합니다 — 앱을 켤 때마다 200건을 읽던 것을 없앴습니다.
+
+## 검증
+
+- `cd tests/office_web_since && node harness.js` — **53/53 PASS** (기존 since·배지·조직도 동작)
+- `cd tests/office_web_realtime && node harness.js` — **47/47 PASS** (신규: ACK·답글·멘션·신선도·안전·계측·버전)
+- `node --check app.js sw.js` — 통과
+- `python3 office_web/tools/office_health_check.py --offline` — 10/10 PASS
+- jsdom 구동: `NODE_PATH=/workspace/tmp/office_test/node_modules`, node는 `/workspace/tools/node/bin`
+
+## 자가 점검
+
+`python3 office_web/tools/office_health_check.py` — 버전 일치·배포본 반영·컬렉션 사용을 확인합니다(`--offline`, `--json` 지원).
+동향 스캔은 `python3 office_web/tools/trend_scan.py --days 30` → `docs/trend-scans/날짜.md`.
 
 ## 맵 — 조직도(수뇌·영상팀)
 

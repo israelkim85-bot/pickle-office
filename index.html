@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=16-4">
+<link rel="stylesheet" href="styles.css?v=17-1">
 </head>
 <body>
 
@@ -30,6 +30,9 @@
       </div>
     </div>
     <div class="topbar-actions">
+      <button class="mention-chip" id="mentionChip" type="button" hidden aria-label="나를 부른 글">
+        <span class="mc-ico">🔔</span><span class="mc-num" id="mentionCount">0</span>
+      </button>
       <button class="server-pill" id="serverPill" type="button" title="pickle-office Firestore 연결 상태">
         <span class="server-gear">⚙</span>
         <span class="server-label">서버</span>
@@ -72,6 +75,7 @@
       </div>
       <div class="room-people" id="roomPeople" hidden></div>
       <div class="chat" id="chatList" aria-live="polite"></div>
+      <div class="reply-bar" id="replyBar" hidden></div>
       <form class="composer" id="composer" autocomplete="off">
         <button class="composer-plus" id="plusBtn" type="button" aria-label="빠른 지시">+</button>
         <input class="composer-input" id="msgInput" type="text" placeholder="대장님, 지시를 한 줄로 (@all = 전원)" maxlength="500" enterkeyhint="send">
@@ -135,6 +139,7 @@
       </div>
       <div class="limit-list" id="limitList"></div>
       <button class="wide-btn" id="addLimitBtn" type="button">+ 사용량 기록하기</button>
+      <div class="budget" id="budgetLine"></div>
       <p class="foot-note">Firebase Spark 무료 한도 — 읽기 5만/일 · 쓰기 2만/일 · 저장 1GiB</p>
     </section>
 
@@ -209,6 +214,6 @@
 
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
-<script src="app.js?v=16-4"></script>
+<script src="app.js?v=17-1"></script>
 </body>
 </html>

@@ -63,6 +63,31 @@
     { id: 'lounge',  emoji: '☕', name: '라운지',   description: '잡담 · 아이디어',        order: 3 }
   ];
 
+  /* ── 실시간 피드백: 메시지 상태(ACK) ──
+     · messages 컬렉션은 since 증분이라 오래된 글의 상태 변경이 다시 오지 않는다.
+     · 그래서 상태만 담는 작은 컬렉션 `acks`(문서 ID = 메시지 ID)를 따로 듣는다.
+       읽기 비용: 처음 ACK_LIMIT건 + 바뀔 때 1건. 글 본문은 다시 읽지 않는다. */
+  const ACK_STATUS = [
+    { id: 'ack',   label: '확인',  emoji: '👀' },
+    { id: 'doing', label: '진행중', emoji: '🛠️' },
+    { id: 'done',  label: '완료',  emoji: '✅' },
+    { id: 'hold',  label: '보류',  emoji: '⏸️' }
+  ];
+  const ACK_LIMIT = 120;
+
+  /* ── 신선도 기준: lastSeenAt이 얼마나 오래됐는지로 근무/대기/오프라인 판단 ── */
+  const PRESENCE_ACTIVE_MS = 10 * 60 * 1000;   // 10분 안에 흔적 = 근무 중
+  const PRESENCE_IDLE_MS = 60 * 60 * 1000;     // 1시간 안 = 대기
+
+  /* ── 입력 안전장치 ── */
+  const MSG_MAX = 500;          // 한 줄 최대 길이(index.html maxlength와 동일)
+  const SEND_COOLDOWN = 1500;   // 연속 전송 최소 간격(ms)
+
+  /* ── 무료 한도 자체 계측(Spark: 읽기 5만/일 · 쓰기 2만/일) ── */
+  const BUDGET_KEY = 'office.budget.v1';
+  const BUDGET_READS = 50000;
+  const BUDGET_WRITES = 20000;
+
   const state = {
     view: 'meeting',
     room: 'lobby',
@@ -76,7 +101,20 @@
     archive: [],
     dbQuery: '',
     dbReady: true,
+    archiveLoaded: false,
+    savedMsgIds: {},
+    acks: {},        // messageId -> { status, by, at }
+    ackOpen: null,   // ACK 선택 칩을 펼친 메시지 ID
+    replyTo: null,   // 답글 대상 { id, text, who, roomId }
+    mentionCount: 0,
+    mentionRooms: {},
+    calloutId: null,
     status: 'connecting', // connecting | live | down
+    listenState: 'idle',  // idle | live | paused | retry
+    retryCount: 0,
+    lastSendAt: 0,
+    budget: { day: '', reads: 0, writes: 0 },
+    budgetWarned: false,
     calCursor: new Date(),
     calSelected: null,
     lastSnapAt: null,
@@ -102,6 +140,103 @@
   }
   const dateKey = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
   const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+
+  /* ── 신선도·멘션·한도·안전 도우미 ── */
+  function fmtAgo(v) {
+    var d = toDate(v);
+    if (!d) return '';
+    var s = Math.max(0, Math.round((Date.now() - d.getTime()) / 1000));
+    if (s < 60) return '방금';
+    if (s < 3600) return Math.floor(s / 60) + '분 전';
+    if (s < 86400) return Math.floor(s / 3600) + '시간 전';
+    return Math.floor(s / 86400) + '일 전';
+  }
+
+  /* 에이전트 신선도 — online 불리언보다 lastSeenAt의 나이가 실제에 가깝다 */
+  function presenceOf(a) {
+    var d = a && a.lastSeenAt ? toDate(a.lastSeenAt) : null;
+    if (d) {
+      var age = Date.now() - d.getTime();
+      if (age < PRESENCE_ACTIVE_MS) return { state: 'active', label: '근무 중', ago: fmtAgo(d) };
+      if (age < PRESENCE_IDLE_MS) return { state: 'idle', label: '대기', ago: fmtAgo(d) };
+      return { state: 'stale', label: '오프라인', ago: fmtAgo(d) };
+    }
+    return a && a.online
+      ? { state: 'active', label: '근무 중', ago: '' }
+      : { state: 'idle', label: '대기', ago: '' };
+  }
+  function presenceDot(p) {
+    return '<i class="oc-dot' + (p.state === 'active' ? ' on' : p.state === 'idle' ? ' warn' : ' off') + '"' +
+      ' title="' + esc(p.label + (p.ago ? ' · ' + p.ago : '')) + '"></i>';
+  }
+
+  /* 멘션 — @all·@대장·@민수 + 에이전트 표시 이름 */
+  function mentionNames() {
+    var names = ['대장님', '대장', '민수', 'all', '전원'];
+    Object.keys(AGENT_META).forEach(function (k) {
+      if (AGENT_META[k] && AGENT_META[k].name) names.push(AGENT_META[k].name);
+    });
+    (state.agents || []).forEach(function (a) { if (a.displayName) names.push(a.displayName); });
+    names.sort(function (a, b) { return b.length - a.length; });
+    return names;
+  }
+  const BOSS_MENTION_RE = /@\s*(대장님?|민수|all|전원)/;
+  function mentionsBoss(text) { return BOSS_MENTION_RE.test(String(text || '')); }
+
+  /* 이스케이프한 본문에 멘션만 색을 입힌다(원문 HTML은 절대 통과시키지 않음) */
+  function messageHTML(text) {
+    var out = esc(text);
+    var names = mentionNames().map(function (n) { return n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); });
+    if (!names.length) return out;
+    try {
+      out = out.replace(new RegExp('@(' + names.join('|') + ')', 'g'), '<span class="mention">@$1</span>');
+    } catch (e) { /* 정규식 실패 시 이스케이프 본문 그대로 */ }
+    return out;
+  }
+
+  /* 오늘(한국 기준) Firestore 읽기·쓰기 사용량 추정 */
+  function dayKeyKST() {
+    var d = new Date(Date.now() + 9 * 3600 * 1000);
+    return d.toISOString().slice(0, 10);
+  }
+  function loadBudget() {
+    try {
+      var o = JSON.parse(localStorage.getItem(BUDGET_KEY) || 'null');
+      if (o && o.day === dayKeyKST()) return { day: o.day, reads: Number(o.reads) || 0, writes: Number(o.writes) || 0 };
+    } catch (e) { /* 무시 */ }
+    return { day: dayKeyKST(), reads: 0, writes: 0 };
+  }
+  function saveBudget() {
+    try { localStorage.setItem(BUDGET_KEY, JSON.stringify(state.budget)); } catch (e) { /* 무시 */ }
+  }
+  function bumpBudget(kind, n) {
+    if (!n) n = 1;
+    if (state.budget.day !== dayKeyKST()) state.budget = { day: dayKeyKST(), reads: 0, writes: 0 };
+    if (kind === 'write') state.budget.writes += n;
+    else state.budget.reads += n;
+    saveBudget();
+    if (!state.budgetWarned && state.budget.reads >= BUDGET_READS * 0.8) {
+      state.budgetWarned = true;
+      toast('오늘 Firestore 읽기가 무료 한도의 80%를 넘었습니다.');
+    }
+    renderBudget();
+  }
+
+  /* 민감정보 감지 — 보내기 전에 한 번 묻는다 */
+  const SENSITIVE_RULES = [
+    { k: '휴대전화번호', re: /01[016789][-\s.]?\d{3,4}[-\s.]?\d{4}/ },
+    { k: '주민등록번호', re: /\d{6}[-\s]?[1-4]\d{6}/ },
+    { k: '계좌·카드번호', re: /(?:\d{4}[-\s]?){3,4}\d{0,4}/ },
+    { k: '비밀번호 표기', re: /(?:비밀\s*번호|패스워드|password|passwd|pw)\s*[:：=]?\s*\S{4,}/i },
+    { k: '이메일 주소', re: /[\w.+-]+@[\w-]+\.[A-Za-z]{2,}/ }
+  ];
+  function scanSensitive(text) {
+    var found = [];
+    SENSITIVE_RULES.forEach(function (r) {
+      if (r.re.test(String(text || '')) && found.indexOf(r.k) < 0) found.push(r.k);
+    });
+    return found;
+  }
 
   function toDate(v) {
     if (!v) return null;
@@ -136,6 +271,7 @@
 
   /* ── 모달 ── */
   var modalSubmit = null;
+  var modalCancelCb = null;
   function openModal(title, fields, onSubmit) {
     $('#modalTitle').textContent = title;
     var body = $('#modalBody');
@@ -174,11 +310,33 @@
       });
       return onSubmit(values);
     };
+    $('#modalOk').textContent = '저장';
+    modalCancelCb = null;
     $('#modal').hidden = false;
     var first = body.querySelector('input,select');
     if (first) setTimeout(function () { first.focus(); }, 60);
   }
-  function closeModal() { $('#modal').hidden = true; modalSubmit = null; }
+  function closeModal() {
+    $('#modal').hidden = true;
+    modalSubmit = null;
+    var cb = modalCancelCb;
+    modalCancelCb = null;
+    if (cb) { try { cb(); } catch (e) { /* 무시 */ } }
+  }
+
+  /* 확인 전용 모달 — 민감정보 경고처럼 값 입력 없이 한 번 묻기만 할 때 */
+  function confirmDialog(title, htmlBody, okLabel, onOk, onCancel) {
+    $('#modalTitle').textContent = title;
+    $('#modalBody').innerHTML = htmlBody;
+    $('#modalOk').textContent = okLabel || '확인';
+    modalSubmit = function () {
+      modalCancelCb = null;   // 확인했으면 취소 콜백(입력 복원 등)은 부르지 않는다
+      try { onOk(); } catch (e) { /* 무시 */ }
+      return true;
+    };
+    modalCancelCb = onCancel || null;
+    $('#modal').hidden = false;
+  }
 
   /* ── Firebase ── */
   var db = null;
@@ -198,14 +356,14 @@
     }
   }
 
-  function setStatus(s) {
+  function setStatus(s, note) {
     state.status = s;
     var pill = $('#serverPill'), stateEl = $('#serverState'), dot = $('#ownerDot'), label = $('.server-label');
     pill.classList.toggle('is-live', s === 'live');
     pill.classList.toggle('is-down', s === 'down');
     stateEl.textContent = '';
-    label.textContent = '서버';
-    pill.setAttribute('aria-label', 'AI 서버 ' + (s === 'live' ? '연결됨' : s === 'down' ? '연결 끊김' : '연결 중'));
+    label.textContent = note || '서버';
+    pill.setAttribute('aria-label', 'AI 서버 ' + (s === 'live' ? '연결됨' : s === 'down' ? '연결 끊김' : '연결 중') + (note ? ' · ' + note : ''));
     dot.classList.toggle('off', s !== 'live');
   }
 
@@ -217,16 +375,18 @@
   function listen() {
     if (!db) return;
     var any = false;
-    function ok() { if (!any) { any = true; } setStatus('live'); state.lastSnapAt = Date.now(); }
+    function ok() { if (!any) { any = true; } markLive(); state.lastSnapAt = Date.now(); }
     function fail(err) {
       console.error('listen error', err);
       if (!any) setStatus('down');
+      scheduleReconnect(err);
     }
 
     db.collection('rooms').onSnapshot(function (snap) {
       var map = {};
       snap.forEach(function (doc) { map[doc.id] = doc.data() || {}; });
       state.rooms = map;
+      bumpBudget('read', snap.size);
       ensureRoom();
       ok(); renderSubtabs(); renderRoomMeta(); renderRoomPeople(); renderChat(); renderDashboard();
     }, fail);
@@ -248,11 +408,28 @@
       });
       list.sort(function (a, b) { return a.order - b.order; });
       state.agents = list;
+      bumpBudget('read', snap.size);
       ok(); renderRoomMeta(); renderRoomPeople(); renderAgents(); renderFloor(); renderDashboard();
     }, fail);
 
     /* messages 는 since 증분 읽기 + 로컬 캐시로 따로 붙인다(loadMessages) */
     loadMessages();
+
+    /* 메시지 상태(ACK)만 담는 작은 컬렉션 — 본문을 다시 읽지 않고 상태 변화만 받는다 */
+    db.collection('acks').orderBy('updatedAt', 'desc').limit(ACK_LIMIT).onSnapshot(function (snap) {
+      var map = {};
+      snap.forEach(function (doc) {
+        var d = doc.data() || {};
+        var mid = d.messageId || doc.id;
+        if (!mid) return;
+        map[mid] = { status: d.status || '', by: d.by || '', at: toDate(d.updatedAt || d.at) };
+      });
+      state.acks = map;
+      bumpBudget('read', snap.size);
+      ok();
+      if (state.view === 'meeting') renderChat();
+      renderDashboard();
+    }, fail);
 
     db.collection('memos').orderBy('createdAt', 'desc').limit(60).onSnapshot(function (snap) {
       var list = [];
@@ -261,6 +438,7 @@
         list.push({ id: doc.id, text: d.text || '', agent: d.agent || 'pickle', createdAt: toDate(d.createdAt) });
       });
       state.memos = list;
+      bumpBudget('read', snap.size);
       ok(); renderMemos(); renderDashboard();
     }, fail);
 
@@ -271,6 +449,7 @@
         list.push({ id: doc.id, used: Number(d.used || 0), total: Number(d.total || 0), label: d.label || '' });
       });
       state.limits = list;
+      bumpBudget('read', snap.size);
       ok(); renderLimits();
     }, fail);
 
@@ -281,10 +460,17 @@
         if (d.date) list.push({ id: doc.id, date: d.date, title: d.title || '(제목 없음)', agent: d.agent || 'pickle' });
       });
       state.events = list;
+      bumpBudget('read', snap.size);
       ok(); renderCalendar();
     }, fail);
+  }
 
-    db.collection('archive_db').orderBy('createdAt', 'desc').limit(200).onSnapshot(function (snap) {
+  /* archive_db(최근 200건)는 앱을 켤 때마다 읽으면 하루 읽기의 큰 몫을 쓴다.
+     DB 탭을 실제로 처음 열 때 한 번만 붙인다(지연 로딩). */
+  var archiveUnsub = null;
+  function ensureArchive() {
+    if (!db || archiveUnsub || state.archiveLoaded) return;
+    archiveUnsub = db.collection('archive_db').orderBy('createdAt', 'desc').limit(200).onSnapshot(function (snap) {
       var list = [];
       snap.forEach(function (doc) {
         var d = doc.data() || {};
@@ -299,16 +485,21 @@
           messageId: d.messageId || '',
           createdAt: toDate(d.createdAt)
         });
+        if (d.messageId) state.savedMsgIds[d.messageId] = true;
       });
       state.archive = list;
       state.dbReady = true;
-      ok(); renderArchive(); renderChat();
+      state.archiveLoaded = true;
+      bumpBudget('read', snap.size);
+      saveSavedIds();
+      markLive();
+      renderArchive(); renderChat();
     }, function (err) {
       console.error('archive_db error', err);
       state.dbReady = false;
       renderArchive();
       if (state.view === 'db') toast('archive_db 접근 실패: ' + (err.code || '권한 확인'));
-      fail(err);
+      scheduleReconnect(err);
     });
   }
 
@@ -340,9 +531,26 @@
       author: d.author || '',
       text: d.text || '',
       type: d.type || 'text',
+      replyTo: d.replyTo || '',
       createdAt: toDate(d.createdAt)
     };
   }
+
+  /* DB 저장 여부 칩은 archive_db를 읽기 전에도 보여야 하므로 ID만 기기에 남긴다 */
+  const SAVED_KEY = 'office.savedIds.v1';
+  function loadSavedIds() {
+    try {
+      var arr = JSON.parse(localStorage.getItem(SAVED_KEY) || '[]');
+      if (Array.isArray(arr)) arr.forEach(function (id) { if (id) state.savedMsgIds[id] = true; });
+    } catch (e) { /* 무시 */ }
+  }
+  function saveSavedIds() {
+    try {
+      var ids = Object.keys(state.savedMsgIds);
+      localStorage.setItem(SAVED_KEY, JSON.stringify(ids.slice(-400)));
+    } catch (e) { /* 무시 */ }
+  }
+  function isSavedMsg(id) { return !!(state.savedMsgIds[id] || state.archive.some(function (a) { return a.messageId === id; })); }
 
   function loadMsgCache() {
     try {
@@ -354,7 +562,7 @@
       obj.messages.forEach(function (m) {
         var d = toDate(m.t);
         if (!m || !m.id || !d) return;
-        list.push({ id: m.id, roomId: m.roomId || 'lobby', agent: m.agent || 'muse', author: m.author || '', text: m.text || '', type: m.type || 'text', createdAt: d });
+        list.push({ id: m.id, roomId: m.roomId || 'lobby', agent: m.agent || 'muse', author: m.author || '', text: m.text || '', type: m.type || 'text', replyTo: m.replyTo || '', createdAt: d });
       });
       if (!list.length) return false;
       list.sort(byCreatedAt);
@@ -369,7 +577,7 @@
   function saveMsgCache() {
     try {
       var keep = state.messages.filter(function (m) { return !m.pending && m.createdAt; }).slice(-MSG_KEEP).map(function (m) {
-        return { id: m.id, roomId: m.roomId, agent: m.agent, author: m.author, text: m.text, type: m.type, t: m.createdAt.toISOString() };
+        return { id: m.id, roomId: m.roomId, agent: m.agent, author: m.author, text: m.text, type: m.type, replyTo: m.replyTo || '', t: m.createdAt.toISOString() };
       });
       localStorage.setItem(MSG_CACHE_KEY, JSON.stringify({
         since: msgSince ? msgSince.toISOString() : null,
@@ -397,9 +605,11 @@
     return added;
   }
 
-  /* 방별 새 글 수 — 그 방을 보고 있는 중이면 0 */
+  /* 방별 새 글 수 — 그 방을 보고 있는 중이면 0. 동시에 나를 부른 멘션도 센다. */
   function computeUnread() {
     var u = {};
+    var mr = {};
+    var mentions = 0;
     if (state.room) state.roomSeen[state.room] = new Date().toISOString();
     state.messages.forEach(function (m) {
       if (m.pending || !m.createdAt) return;
@@ -407,8 +617,15 @@
       var seen = toDate(state.roomSeen[m.roomId]);
       if (seen && m.createdAt <= seen) return;
       u[m.roomId] = (u[m.roomId] || 0) + 1;
+      if (m.agent !== 'boss' && mentionsBoss(m.text)) {
+        mentions++;
+        mr[m.roomId] = (mr[m.roomId] || 0) + 1;
+      }
     });
     state.unread = u;
+    state.mentionRooms = mr;
+    state.mentionCount = mentions;
+    renderMentionChip();
   }
 
   function markRoomSeen(roomId) {
@@ -425,6 +642,7 @@
       var list = [];
       snap.forEach(function (doc) { list.push(msgFromDoc(doc)); });
       list.sort(byCreatedAt);
+      bumpBudget('read', Math.max(1, list.length));
       dbg({ kind: since ? 'since' : 'cold', since: since ? since.toISOString() : null, limit: limit, got: list.length, at: new Date().toISOString() });
       return list;
     });
@@ -487,6 +705,7 @@
     unsubMessages = q.onSnapshot(function (snap) {
       var list = [];
       snap.forEach(function (doc) { list.push(msgFromDoc(doc)); });
+      bumpBudget('read', Math.max(1, list.length));
       var n = mergeMessages(list);
       markLive();
       if (!base && msgSince) {
@@ -506,10 +725,67 @@
     }, function (err) {
       console.error('messages listen error', err);
       if (state.status !== 'live') setStatus('down');
+      scheduleReconnect(err);
     });
   }
 
-  function markLive() { setStatus('live'); state.lastSnapAt = Date.now(); }
+  function markLive() {
+    state.retryCount = 0;
+    state.listenState = 'live';
+    setStatus('live', '실시간');
+    state.lastSnapAt = Date.now();
+  }
+
+  /* ── 연결 복구: 실패하면 지수 백오프로 다시 붙는다(2s → 4s → … → 최대 60s) ── */
+  var reconnectTimer = null;
+  var quotaWarned = false;
+  function isQuotaError(err) {
+    var code = String((err && (err.code || err.message)) || '');
+    return code.indexOf('resource-exhausted') >= 0 || code.indexOf('quota') >= 0;
+  }
+  function scheduleReconnect(err) {
+    if (!db) return;
+    if (isQuotaError(err)) {
+      state.listenState = 'retry';
+      setStatus('down', '한도');
+      if (!quotaWarned) {
+        quotaWarned = true;
+        toast('오늘 무료 읽기/쓰기 한도에 닿았습니다. 내일(태평양 자정) 다시 열립니다.');
+      }
+      return;
+    }
+    if (reconnectTimer) return;
+    state.listenState = 'retry';
+    var wait = Math.min(60000, 2000 * Math.pow(2, Math.min(5, state.retryCount++)));
+    setStatus('connecting', Math.round(wait / 1000) + '초 후 재연결');
+    reconnectTimer = setTimeout(function () {
+      reconnectTimer = null;
+      if (!db) return;
+      try {
+        listenNew();
+        checkNew(true);
+        toast('오피스 서버에 다시 연결했습니다.');
+      } catch (e) {
+        scheduleReconnect(e);
+      }
+    }, wait);
+  }
+
+  /* 화면이 한동안 꺼져 있으면 실시간 수신을 잠시 떼어 읽기를 아끼고,
+     다시 보이면 그 사이 새 글만 이어 받는다. */
+  var pauseTimer = null;
+  function pauseLive() {
+    if (!unsubMessages) return;
+    try { unsubMessages(); } catch (e) { /* 무시 */ }
+    unsubMessages = null;
+    state.listenState = 'paused';
+    setStatus('connecting', '대기 중');
+  }
+  function resumeLive() {
+    if (!db || !navigator.onLine) return;
+    if (state.listenState === 'paused' || !unsubMessages) listenNew();
+    checkNew(true);
+  }
 
   /* '확인' 버튼·화면 복귀 시 — 전체가 아니라 since 이후만 확인 */
   function checkNew(silent) {
@@ -561,12 +837,63 @@
     var m = AGENT_META[id] || AGENT_META.muse;
     return { id: id, displayName: id === 'boss' ? '대장님' : (m.name || id), emoji: m.emoji, color: m.color, role: m.role, online: false };
   }
-  function onlineCount() { return state.agents.filter(function (a) { return a.online; }).length; }
+  function onlineCount() {
+    return state.agents.filter(function (a) { return presenceOf(a).state === 'active'; }).length;
+  }
 
   function renderRoomMeta() {
     var r = roomInfo(state.room);
     var desc = r.description ? ' · ' + r.description : '';
-    $('#roomMeta').textContent = r.emoji + ' ' + r.name + desc + ' · ON ' + onlineCount() + '명';
+    var live = state.listenState === 'live' ? '실시간'
+      : state.listenState === 'paused' ? '일시정지' : '연결 중';
+    $('#roomMeta').textContent = r.emoji + ' ' + r.name + desc + ' · ON ' + onlineCount() + '명 · ' + live;
+  }
+
+  /* 나를 부른 글(멘션) 배지 — 누르면 가장 최근 멘션이 있는 방으로 이동 */
+  function renderMentionChip() {
+    var chip = $('#mentionChip');
+    if (!chip) return;
+    var n = state.mentionCount || 0;
+    chip.hidden = !n;
+    var c = $('#mentionCount');
+    if (c) c.textContent = n > 99 ? '99+' : String(n);
+    chip.setAttribute('aria-label', '나를 부른 글 ' + n + '건');
+  }
+
+  function jumpToLatestMention() {
+    var latest = null;
+    var seen = state.roomSeen || {};
+    state.messages.forEach(function (m) {
+      if (m.pending || !m.createdAt || m.agent === 'boss') return;
+      if (m.roomId === state.room) return;
+      var s = toDate(seen[m.roomId]);
+      if (s && m.createdAt <= s) return;
+      if (!mentionsBoss(m.text)) return;
+      if (!latest || m.createdAt > latest.createdAt) latest = m;
+    });
+    if (!latest) { toast('새로 부른 글은 없습니다.'); return; }
+    setRoom(latest.roomId);
+    showView('meeting');
+    state.calloutId = latest.id;
+    renderChat();
+    var el = document.querySelector('#chatList .msg[data-msg="' + latest.id + '"]');
+    if (el && el.scrollIntoView) { try { el.scrollIntoView({ block: 'center' }); } catch (e) { /* 무시 */ } }
+    setTimeout(function () { state.calloutId = null; renderChat(); }, 5000);
+  }
+
+  /* 무료 한도 자체 계측 표시 */
+  function renderBudget() {
+    var el = $('#budgetLine');
+    if (!el) return;
+    var r = state.budget.reads, w = state.budget.writes;
+    var rp = Math.min(100, Math.round((r / BUDGET_READS) * 100));
+    var wp = Math.min(100, Math.round((w / BUDGET_WRITES) * 100));
+    el.innerHTML =
+      '<div class="bg-row"><span>읽기 ' + r.toLocaleString() + ' / ' + BUDGET_READS.toLocaleString() + '</span><b>' + rp + '%</b></div>' +
+      '<div class="bg-track"><i class="' + (rp >= 80 ? 'hot' : rp >= 50 ? 'warn' : '') + '" style="width:' + rp + '%"></i></div>' +
+      '<div class="bg-row"><span>쓰기 ' + w.toLocaleString() + ' / ' + BUDGET_WRITES.toLocaleString() + '</span><b>' + wp + '%</b></div>' +
+      '<div class="bg-track"><i class="' + (wp >= 80 ? 'hot' : '') + '" style="width:' + wp + '%"></i></div>' +
+      '<p class="bg-note">이 기기에서 센 추정값입니다. 실시간 리스너는 바뀌는 문서만 읽습니다.</p>';
   }
 
   /* ── 회의실 방 목록(rooms 컬렉션 기반 동적 렌더) ── */
@@ -616,8 +943,10 @@
   function subtabHTML(r) {
     var active = r.id === state.room;
     var n = active ? 0 : (state.unread[r.id] || 0);
-    var badge = n ? '<span class="subtab-badge" aria-label="새 글 ' + n + '건">' + (n > 99 ? '99+' : n) + '</span>' : '';
-    return '<button class="subtab' + (active ? ' is-active' : '') + '" data-room="' + esc(r.id) + '" type="button" role="tab" aria-selected="' + active + '">' +
+    var hasCall = !active && !!(state.mentionRooms || {})[r.id];
+    var badge = n ? '<span class="subtab-badge' + (hasCall ? ' has-call' : '') + '" aria-label="새 글 ' + n + '건' +
+      (hasCall ? ' · 나를 부른 글 ' + state.mentionRooms[r.id] + '건' : '') + '">' + (n > 99 ? '99+' : n) + '</span>' : '';
+    return '<button class="subtab' + (active ? ' is-active' : '') + (hasCall ? ' has-call' : '') + '" data-room="' + esc(r.id) + '" type="button" role="tab" aria-selected="' + active + '">' +
       esc(r.emoji) + ' ' + esc(r.name) + badge + '</button>';
   }
 
@@ -626,7 +955,7 @@
     var g = roomGroups();
     var list = g.common.concat(g.team);
     var sig = state.room + '|' + list.map(function (r) {
-      return r.id + ':' + r.emoji + ':' + r.name + ':' + (state.unread[r.id] || 0);
+      return r.id + ':' + r.emoji + ':' + r.name + ':' + (state.unread[r.id] || 0) + ':' + ((state.mentionRooms || {})[r.id] ? 'C' : '-');
     }).join('|');
     if (sig === subSig) return;
     subSig = sig;
@@ -662,7 +991,10 @@
     var html = '<span class="people-count">👥 ' + members.length + '</span>';
     html += members.map(function (id) {
       var a = agentOf(id);
-      return '<span class="person"><span class="chip-av" style="background:' + esc(a.color) + '">' + a.emoji + avatarImg(a, 'chip-img') + '</span>' + esc(a.displayName) + '</span>';
+      var p = presenceOf(a);
+      return '<span class="person" title="' + esc(p.label + (p.ago ? ' · ' + p.ago : '')) + '">' +
+        '<span class="chip-av" style="background:' + esc(a.color) + '">' + a.emoji + avatarImg(a, 'chip-img') + '</span>' +
+        esc(a.displayName) + '<i class="pd-dot ' + p.state + '"></i></span>';
     }).join('');
     box.innerHTML = html;
     box.hidden = false;
@@ -692,26 +1024,64 @@
       box.innerHTML = '<div class="chat-empty"><strong>아직 대화가 없습니다</strong>아래 입력창에 지시를 한 줄 남겨 보세요.<br>@all 을 붙이면 전원에게 전달됩니다.</div>';
       return;
     }
-    var saved = {};
-    state.archive.forEach(function (a) { if (a.messageId) saved[a.messageId] = true; });
+    var byId = {};
+    state.messages.forEach(function (m) { byId[m.id] = m; });
     var html = msgs.slice(-120).map(function (m) {
       var a = agentOf(m.agent);
       var isMe = m.agent === 'boss';
       var name = isMe ? '대장님' : (a.displayName || m.author);
-      var isSaved = !!saved[m.id];
-      return '<div class="msg' + (isMe ? ' is-me' : '') + (m.pending ? ' is-pending' : '') + '">' +
+      var isSaved = isSavedMsg(m.id);
+      return '<div class="msg' + (isMe ? ' is-me' : '') + (m.pending ? ' is-pending' : '') +
+        (state.calloutId === m.id ? ' is-callout' : '') + '" data-msg="' + esc(m.id) + '">' +
         '<div class="msg-avatar" style="background:' + esc(a.color) + '">' + a.emoji + avatarImg(a) + '</div>' +
         '<div class="msg-body">' +
         '<div class="msg-head"><span class="msg-name">' + esc(name) + '</span>' +
         '<span class="msg-time">' + (m.pending ? '보내는 중…' : fmtTime(m.createdAt)) + '</span>' +
-        (m.pending ? '' : '<button class="msg-save' + (isSaved ? ' on' : '') + '" type="button" data-archive-msg="' + esc(m.id) + '" ' +
-        'aria-label="이 메시지를 DB에 저장">' + (isSaved ? '저장됨' : 'DB저장') + '</button>') +
+        (m.pending ? '' : '<button class="msg-reply" type="button" data-reply="' + esc(m.id) + '" aria-label="이 글에 답글">↩</button>' +
+          '<button class="msg-save' + (isSaved ? ' on' : '') + '" type="button" data-archive-msg="' + esc(m.id) + '" ' +
+          'aria-label="이 메시지를 DB에 저장">' + (isSaved ? '저장됨' : 'DB저장') + '</button>') +
         '</div>' +
-        '<div class="msg-bubble">' + esc(m.text) + '</div>' +
+        '<div class="msg-bubble">' + replyQuoteHTML(m, byId) + messageHTML(m.text) + '</div>' +
+        ackRowHTML(m) +
         '</div></div>';
     }).join('');
     box.innerHTML = html;
     if (nearBottom) box.scrollTop = box.scrollHeight;
+  }
+
+  /* 답글 연결 표시 — 원문을 말풍선 안에 인용해 보여 준다 */
+  function replyQuoteHTML(m, byId) {
+    if (!m.replyTo) return '';
+    var p = byId[m.replyTo] || null;
+    var who = p ? (p.agent === 'boss' ? '대장님' : agentOf(p.agent).displayName) : '이전 글';
+    var txt = p ? String(p.text || '') : '(불러오지 못한 글)';
+    return '<div class="reply-quote"><b>' + esc(who) + '</b> ' + esc(txt.slice(0, 60)) + (txt.length > 60 ? '…' : '') + '</div>';
+  }
+
+  /* 메시지 상태 피드백 — 누구나(대장님·에이전트) 한눈에 보고 바꿀 수 있다 */
+  function ackRowHTML(m) {
+    if (m.pending) return '';
+    var ac = state.acks[m.id];
+    var open = state.ackOpen === m.id;
+    var html = '<div class="acks">';
+    if (ac && ac.status) {
+      var st = null;
+      ACK_STATUS.forEach(function (x) { if (x.id === ac.status) st = x; });
+      var who = ac.by ? (ac.by === 'boss' ? '대장님' : agentOf(ac.by).displayName) : '';
+      html += '<span class="ack-state ack-' + esc(ac.status) + '" title="' + esc(who + (ac.at ? ' · ' + fmtAgo(ac.at) : '')) + '">' +
+        (st ? st.emoji : '•') + ' ' + esc(st ? st.label : ac.status) + (who ? ' · ' + esc(who) : '') + '</span>' +
+        '<button class="ack-more" type="button" data-ack-open="' + esc(m.id) + '">' + (open ? '닫기' : '변경') + '</button>';
+    } else {
+      html += '<button class="ack-btn" type="button" data-ack-open="' + esc(m.id) + '">' + (open ? '닫기' : 'ACK') + '</button>';
+    }
+    if (open) {
+      html += '<span class="ack-pick">' + ACK_STATUS.map(function (s) {
+        return '<button class="ack-chip ack-' + s.id + '" type="button" data-ack="' + esc(m.id) + '" data-status="' + s.id + '">' + s.emoji + ' ' + esc(s.label) + '</button>';
+      }).join('') +
+        '<button class="ack-chip ack-clear" type="button" data-ack="' + esc(m.id) + '" data-status="">해제</button></span>';
+    }
+    html += '</div>';
+    return html;
   }
 
   function renderAgents() {
@@ -721,11 +1091,13 @@
       return;
     }
     box.innerHTML = state.agents.map(function (a) {
-      return '<div class="agent-card">' +
+      var p = presenceOf(a);
+      return '<div class="agent-card" data-presence="' + p.state + '">' +
         '<div class="agent-emoji" style="background:' + esc(a.color) + '">' + a.emoji + avatarImg(a) + '</div>' +
         '<div><div class="agent-name">' + esc(a.displayName) + '</div>' +
         '<div class="agent-role">' + esc(a.role) + '</div></div>' +
-        '<div class="agent-state' + (a.online ? ' on' : '') + '"><i></i>' + (a.online ? '근무 중' : '대기') + '</div>' +
+        '<div class="agent-state' + (p.state === 'active' ? ' on' : p.state === 'idle' ? ' warn' : '') + '"><i></i>' + esc(p.label) +
+        (p.ago ? '<em class="agent-ago">' + esc(p.ago) + '</em>' : '') + '</div>' +
         '</div>';
     }).join('');
   }
@@ -733,16 +1105,17 @@
   /* 맵 — 수뇌·영상팀 조직도 카드 한 장 */
   function orgCard(a, opts) {
     opts = opts || {};
+    var p = presenceOf(a);
     var tag = opts.badge ? '<span class="oc-badge' + (opts.badgeLead ? ' is-lead' : '') + '">' + esc(opts.badge) + '</span>' : '';
     var tags = (opts.tags && opts.tags.length)
       ? '<div class="oc-tags">' + opts.tags.map(function (t) { return '<span class="oc-tag">' + esc(t) + '</span>'; }).join('') + '</div>'
       : '';
-    return '<div class="org-card' + (opts.cls ? ' ' + opts.cls : '') + '" data-agent="' + esc(a.id) + '">' +
-      '<span class="oc-av" style="background:' + esc(a.color) + '">' + a.emoji + avatarImg(a) +
-        '<i class="oc-dot' + (a.online ? ' on' : '') + '"></i></span>' +
+    return '<div class="org-card' + (opts.cls ? ' ' + opts.cls : '') + '" data-agent="' + esc(a.id) + '" data-presence="' + p.state + '">' +
+      '<span class="oc-av" style="background:' + esc(a.color) + '">' + a.emoji + avatarImg(a) + presenceDot(p) + '</span>' +
       '<div class="oc-body">' +
         '<div class="oc-top"><b class="oc-name">' + esc(a.displayName) + '</b>' + tag + '</div>' +
         '<div class="oc-role">' + esc(opts.role != null ? opts.role : (a.role || '')) + '</div>' +
+        '<div class="oc-when">' + esc(p.label + (p.ago ? ' · ' + p.ago : '')) + '</div>' +
         tags +
       '</div></div>';
   }
@@ -772,8 +1145,7 @@
     html += '<section class="org-block org-video">' +
       '<div class="org-head"><h3>🎬 영상팀</h3><span class="org-note">팀장 ' + esc(leader.displayName) + ' · 팀원 ' + VIDEO_TEAM_MEMBERS.length + '명</span></div>' +
       '<div class="team-leader" data-agent="' + esc(leader.id) + '">' +
-        '<span class="oc-av lg" style="background:' + esc(leader.color) + '">' + leader.emoji + avatarImg(leader) +
-          '<i class="oc-dot' + (leader.online ? ' on' : '') + '"></i></span>' +
+        '<span class="oc-av lg" style="background:' + esc(leader.color) + '">' + leader.emoji + avatarImg(leader) + presenceDot(presenceOf(leader)) + '</span>' +
         '<div class="oc-body">' +
           '<div class="oc-top"><b class="oc-name">' + esc(leader.displayName) + '</b>' +
             '<span class="oc-badge is-lead">팀장</span></div>' +
@@ -783,9 +1155,8 @@
       '<div class="team-grid">' +
       VIDEO_TEAM_MEMBERS.map(function (m) {
         var a = agentOf(m.id);
-        return '<div class="team-chip" data-agent="' + esc(a.id) + '">' +
-          '<span class="oc-av sm" style="background:' + esc(a.color) + '">' + a.emoji + avatarImg(a) +
-            '<i class="oc-dot' + (a.online ? ' on' : '') + '"></i></span>' +
+        return '<div class="team-chip" data-agent="' + esc(a.id) + '" data-presence="' + presenceOf(a).state + '">' +
+          '<span class="oc-av sm" style="background:' + esc(a.color) + '">' + a.emoji + avatarImg(a) + presenceDot(presenceOf(a)) + '</span>' +
           '<div class="tc-body"><div class="tc-name">' + esc(a.displayName) + '</div>' +
             '<div class="tc-job">' + esc(m.job) + (m.etc ? '<span class="tc-etc">· ' + esc(m.etc) + '</span>' : '') + '</div>' +
           '</div></div>';
@@ -808,11 +1179,11 @@
       var tag = a.id === VIDEO_TEAM_LEADER
         ? '<span class="fn-tag is-lead">팀장</span>'
         : (VIDEO_TEAM_IDS[a.id] ? '<span class="fn-tag">영상</span>' : '');
-      return '<div class="floor-node" data-agent="' + esc(a.id) + '">' +
+      return '<div class="floor-node" data-agent="' + esc(a.id) + '" data-presence="' + presenceOf(a).state + '">' +
         '<span class="fn-emoji" style="background:' + esc(a.color) + '">' + a.emoji + avatarImg(a) + '</span>' +
         '<div><div class="fn-name">' + esc(a.displayName) + tag + '</div>' +
         '<div class="fn-role">' + esc(a.role) + '</div></div>' +
-        '<span class="fn-dot' + (a.online ? ' on' : '') + '"></span>' +
+        '<span class="fn-dot ' + presenceOf(a).state + '" title="' + esc(presenceOf(a).label + (presenceOf(a).ago ? ' · ' + presenceOf(a).ago : '')) + '"></span>' +
         '</div>';
     }).join('');
   }
@@ -820,9 +1191,12 @@
   function renderDashboard() {
     var now = new Date();
     var todayMsgs = state.messages.filter(function (m) { return m.createdAt && sameDay(m.createdAt, now); });
+    var ackCount = Object.keys(state.acks).filter(function (k) { return state.acks[k] && state.acks[k].status; }).length;
     var stats = [
       { n: onlineCount() + '/' + state.agents.length, l: '근무 중 에이전트' },
       { n: String(todayMsgs.length), l: '오늘 메시지' },
+      { n: String(ackCount), l: 'ACK 달린 글' },
+      { n: state.budget.reads.toLocaleString(), l: '오늘 읽기 (무료 5만)' },
       { n: String(state.memos.length), l: '저장된 메모' },
       { n: String(state.events.length), l: '등록된 일정' }
     ];
@@ -973,6 +1347,10 @@
       box.innerHTML = '<div class="db-empty">archive_db를 읽지 못했습니다.<br>Firestore 보안 규칙의 archive_db 접근을 확인해 주세요.</div>';
       return;
     }
+    if (!state.archiveLoaded && !tokens.length) {
+      box.innerHTML = '<div class="db-empty">DB 탭을 처음 열 때 아카이브(최근 200건)를 한 번만 불러옵니다.<br>잠시만 기다려 주세요.</div>';
+      return;
+    }
     if (!shown.length) {
       box.innerHTML = '<div class="db-empty">' + (tokens.length ? '‘' + esc(q) + '’와 맞는 기록이 없습니다.' : '저장된 기록이 없습니다.<br>위 폼에 기록하거나, 회의실 말풍선의 DB저장 버튼을 눌러 보세요.') + '</div>';
       return;
@@ -981,7 +1359,7 @@
     box.innerHTML = shown.map(function (row) {
       if (row.kind === 'msg') {
         var m = row.m;
-        var saved = state.archive.some(function (a) { return a.messageId === m.id; });
+        var saved = isSavedMsg(m.id);
         return '<div class="db-item">' +
           '<div class="db-item-top"><span class="db-badge talk">대화</span>' +
           '<span class="db-item-title">' + esc(roomLabel(m.roomId)) + ' · ' + esc(row.who) + '</span></div>' +
@@ -1018,6 +1396,14 @@
       author: o.author || '대장님',
       messageId: o.messageId || '',
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    }).then(function (ref) {
+      bumpBudget('write', 1);
+      if (o.messageId) {
+        state.savedMsgIds[o.messageId] = true;
+        saveSavedIds();
+        renderChat();
+      }
+      return ref;
     });
   }
 
@@ -1060,11 +1446,16 @@
     $$('.menu-item').forEach(function (b) { b.classList.toggle('is-active', b.getAttribute('data-view') === view); });
     var bottomMap = { meeting: 'meeting', agents: 'agents', memos: 'memos' };
     $$('.tab').forEach(function (b) { b.classList.toggle('is-active', b.getAttribute('data-bottom') === bottomMap[view]); });
+    if (view === 'db') { ensureArchive(); renderArchive(); }
+    if (view === 'agents' || view === 'map') { renderAgents(); renderFloor(); }
+    if (view === 'limits') renderBudget();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function setRoom(room) {
     state.room = room;
+    state.ackOpen = null;
+    if (state.replyTo && state.replyTo.roomId !== room) { state.replyTo = null; renderReplyBar(); }
     markRoomSeen(room);
     computeUnread();
     saveMsgCache();
@@ -1078,11 +1469,32 @@
   }
 
   /* ── 쓰기 ── */
-  function sendMessage(text) {
-    text = (text || '').trim();
-    if (!text) return;
+  function sendMessage(raw) {
+    var text = (raw || '').trim();
+    if (!text) return false;
+    if (text.length > MSG_MAX) { toast('한 줄은 ' + MSG_MAX + '자까지 보낼 수 있습니다.'); return false; }
+    if (!db) { toast('AI 서버에 연결되지 않았습니다.'); return false; }
+    var wait = SEND_COOLDOWN - (Date.now() - state.lastSendAt);
+    if (wait > 0) { toast('잠시 후 다시 보내세요 (' + Math.ceil(wait / 1000) + '초)'); return false; }
+    var risky = scanSensitive(text);
+    if (risky.length) {
+      confirmDialog('개인정보가 들어 있을 수 있습니다',
+        '<p class="warn-lead">보내려는 글에서 <b>' + esc(risky.join(' · ')) + '</b> 같은 개인정보가 보입니다.</p>' +
+        '<p class="warn-note">오피스는 링크를 아는 사람이 볼 수 있고, 보안 규칙은 2026-12-26까지 공개 테스트 모드입니다. 꼭 필요한 경우가 아니면 빼고 보내는 편이 안전합니다.</p>',
+        '그대로 보내기', function () { deliver(text); }, function () {
+          var i = $('#msgInput');
+          if (i && !i.value) i.value = text;   // 취소하면 글이 사라지지 않게
+        });
+      return true;
+    }
+    deliver(text);
+    return true;
+  }
+
+  function deliver(text) {
     if (!db) { toast('AI 서버에 연결되지 않았습니다.'); return; }
     var room = state.room;
+    var reply = state.replyTo;
     var payload = {
       roomId: room,
       agent: 'boss',
@@ -1091,7 +1503,11 @@
       type: 'text',
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
     };
+    if (reply && reply.id) payload.replyTo = reply.id;
+    state.lastSendAt = Date.now();
     var echoId = addEcho(room, text);
+    state.replyTo = null;
+    renderReplyBar();
     // 실시간 수신이 끊겼을 때 '보내는 중'이 계속 남지 않도록 안전장치
     setTimeout(function () {
       var still = state.messages.some(function (m) { return m.id === echoId; });
@@ -1099,6 +1515,7 @@
       dropEcho(echoId); renderChat(); checkNew(true);
     }, 12000);
     db.collection('messages').add(payload).then(function () {
+      bumpBudget('write', 1);
       markRoomSeen(room);
       db.collection('rooms').doc(room).set({
         lastMessageAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -1107,8 +1524,67 @@
     }).catch(function (err) {
       console.error(err);
       dropEcho(echoId); renderChat();
+      if (isQuotaError(err)) { toast('오늘 쓰기 한도에 닿았습니다. 내일 다시 보낼 수 있습니다.'); return; }
       toast('전송 실패: ' + (err.code || '권한 또는 네트워크 확인'));
     });
+  }
+
+  /* ── 메시지 상태(ACK) 쓰기 — 누가 바꿔도 acks 컬렉션 하나에 모인다 ── */
+  function setAck(msgId, status) {
+    if (!db) { toast('AI 서버에 연결되지 않았습니다.'); return; }
+    if (!msgId) return;
+    var ref = db.collection('acks').doc(msgId);
+    state.ackOpen = null;
+    if (!status) {
+      ref.delete().then(function () { toast('상태 표시를 지웠습니다.'); })
+        .catch(function () { toast('상태 변경 실패'); });
+      renderChat();
+      return;
+    }
+    var patch = {
+      messageId: msgId,
+      status: status,
+      by: 'boss',
+      at: firebase.firestore.FieldValue.serverTimestamp(),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    };
+    ref.set(patch, { merge: true }).then(function () {
+      bumpBudget('write', 1);
+      var st = null;
+      ACK_STATUS.forEach(function (x) { if (x.id === status) st = x; });
+      toast('상태: ' + (st ? st.label : status));
+    }).catch(function (err) {
+      if (isQuotaError(err)) { toast('오늘 쓰기 한도에 닿았습니다.'); return; }
+      toast('상태 변경 실패: ' + ((err && err.code) || '권한 확인'));
+    });
+    renderChat();
+  }
+
+  /* ── 답글 대상 표시줄 ── */
+  function renderReplyBar() {
+    var bar = $('#replyBar');
+    if (!bar) return;
+    var r = state.replyTo;
+    if (!r) { bar.hidden = true; bar.innerHTML = ''; return; }
+    bar.hidden = false;
+    var who = r.who || '이전 글';
+    bar.innerHTML = '<span class="rb-ico">↩</span><span class="rb-quote"><b>' + esc(who) + '</b> ' + esc(String(r.text || '').slice(0, 50)) + '</span>' +
+      '<button class="rb-close" id="replyCancel" type="button" aria-label="답글 취소">✕</button>';
+    var input = $('#msgInput');
+    if (input) input.focus();
+  }
+
+  function startReply(id) {
+    var m = null;
+    state.messages.forEach(function (x) { if (x.id === id) m = x; });
+    if (!m) return;
+    state.replyTo = {
+      id: m.id,
+      text: m.text,
+      who: m.agent === 'boss' ? '대장님' : agentOf(m.agent).displayName,
+      roomId: m.roomId
+    };
+    renderReplyBar();
   }
 
   /* ── 이벤트 연결 ── */
@@ -1131,10 +1607,22 @@
     $('#composer').addEventListener('submit', function (e) {
       e.preventDefault();
       var input = $('#msgInput');
-      sendMessage(input.value);
-      input.value = '';
+      var sent = sendMessage(input.value);
+      if (sent !== false) input.value = '';
       $('#quickRow').hidden = true;
     });
+
+    /* 답글 대상 표시줄의 ✕(매번 다시 그리므로 위임으로 듣는다) */
+    var rb = $('#replyBar');
+    if (rb) rb.addEventListener('click', function (e) {
+      if (!e.target.closest('.rb-close')) return;
+      state.replyTo = null;
+      renderReplyBar();
+    });
+
+    /* 나를 부른 글 배지 */
+    var mc = $('#mentionChip');
+    if (mc) mc.addEventListener('click', jumpToLatestMention);
 
     var quick = ['@all 출근 보고 부탁합니다', '@all 오늘 현황 정리해서 보고', '잠시 10분 쉬어 갑시다', '@all 작업 우선순위 확인'];
     $('#quickRow').innerHTML = quick.map(function (q) {
@@ -1149,10 +1637,10 @@
     $('#plusBtn').addEventListener('click', function () { $('#quickRow').hidden = !$('#quickRow').hidden; });
 
     $('#serverPill').addEventListener('click', function () {
-      var t = state.status === 'live' ? 'pickle-office 연결됨 · 새 글만 증분으로 수신 중'
+      var t = state.status === 'live' ? 'pickle-office 연결됨 · 새 글만 증분으로 수신 중 (실시간)'
         : state.status === 'down' ? 'AI 서버 연결 실패 — 보안 규칙 만료(2026-12-26)나 네트워크 확인'
-        : '연결 중…';
-      toast(t);
+        : '연결 중… 데스크톱이면 다시 돌아올 때 자동으로 이어 받습니다';
+      toast(t + ' · 오늘 읽기 ' + state.budget.reads.toLocaleString() + '건');
     });
 
     var refreshBtn = $('#refreshBtn');
@@ -1220,8 +1708,19 @@
       });
     });
 
-    /* 대화 → DB 저장 */
+    /* 대화 → DB 저장 · 답글 · ACK 상태 */
     $('#chatList').addEventListener('click', function (e) {
+      var open = e.target.closest('[data-ack-open]');
+      if (open) {
+        var oid = open.getAttribute('data-ack-open');
+        state.ackOpen = state.ackOpen === oid ? null : oid;
+        renderChat();
+        return;
+      }
+      var chip = e.target.closest('[data-ack]');
+      if (chip) { setAck(chip.getAttribute('data-ack'), chip.getAttribute('data-status')); return; }
+      var rep = e.target.closest('[data-reply]');
+      if (rep) { startReply(rep.getAttribute('data-reply')); return; }
       var b = e.target.closest('[data-archive-msg]');
       if (!b) return;
       saveMessageToDb(b.getAttribute('data-archive-msg'));
@@ -1309,12 +1808,27 @@
     bind();
     setStatus('connecting');
     state.calSelected = dateKey(new Date());
+    state.budget = loadBudget();
+    loadSavedIds();
     renderRoomMeta(); renderRoomPeople(); renderSubtabs(); renderChat(); renderAgents(); renderFloor();
     renderDashboard(); renderCalendar(); renderLimits(); renderArchive(); renderMemos();
+    renderBudget(); renderMentionChip(); renderReplyBar();
     if (initFirebase()) { listen(); } else { toast('Firebase를 불러오지 못했습니다.'); }
 
-    window.addEventListener('online', function () { if (db) setStatus('connecting'); });
+    window.addEventListener('online', function () {
+      if (db) setStatus('connecting');
+      resumeLive();
+    });
     window.addEventListener('offline', function () { setStatus('down'); });
+
+    /* 신선도(마지막 활동) 라벨은 30초마다 스스로 새로 센다 — 추가 읽기 없음 */
+    setInterval(function () {
+      if (state.view === 'agents') renderAgents();
+      else if (state.view === 'map') renderFloor();
+      else if (state.view === 'meeting') renderRoomPeople();
+    }, 30000);
+
+    /* 오래 안 보면 실시간 수신을 잠시 떼어 읽기를 아끼고, 돌아오면 새 글만 이어 받는다 */
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
@@ -1322,10 +1836,14 @@
       });
     }
     document.addEventListener('visibilitychange', function () {
-      if (document.hidden) return;
+      if (document.hidden) {
+        if (!pauseTimer) pauseTimer = setTimeout(pauseLive, 90000);
+        return;
+      }
+      if (pauseTimer) { clearTimeout(pauseTimer); pauseTimer = null; }
       if (!db || !navigator.onLine) return;
       if (state.status === 'down') setStatus('connecting');
-      checkNew(true);
+      resumeLive();
     });
 
     /* 확인·검증용 최소 정보(민감값 없음) */
@@ -1335,9 +1853,23 @@
           since: msgSince ? msgSince.toISOString() : null,
           messages: state.messages.length,
           unread: state.unread,
+          mentions: state.mentionCount,
+          acks: state.acks,
+          ackOpen: state.ackOpen,
+          replyTo: state.replyTo,
+          budget: state.budget,
+          listenState: state.listenState,
           status: state.status,
+          archiveLoaded: state.archiveLoaded,
+          saved: Object.keys(state.savedMsgIds).length,
+          mentionRooms: state.mentionRooms || {},
           queries: debugLog.slice()
         };
+      },
+      presence: function (id) {
+        var a = null;
+        state.agents.forEach(function (x) { if (x.id === id) a = x; });
+        return a ? presenceOf(a) : null;
       }
     };
 

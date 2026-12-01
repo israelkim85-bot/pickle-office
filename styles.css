@@ -654,3 +654,132 @@ body.dim .memo{background:linear-gradient(180deg,#2b3d32,#24342b)}
   .refresh-btn{font-size:11.5px;padding:5px 8px}
   .room-people{padding:0 16px 10px}
 }
+
+/* ── 2026-12-01 오피스 강화 2단계: 실시간 인식 · 피드백 · 안전 ── */
+
+/* 나를 부른 글(멘션) 배지 — 상단 */
+.mention-chip{
+  display:flex;align-items:center;gap:4px;
+  border:1px solid #f0cfa8;background:#fdf1e2;color:#a3651f;
+  border-radius:999px;padding:7px 10px;cursor:pointer;
+  font-family:var(--font);font-size:12.5px;font-weight:800;
+  box-shadow:0 2px 8px rgba(163,101,31,.10);
+  animation:mcPulse 2.4s ease-in-out infinite;
+}
+.mention-chip[hidden]{display:none}
+.mention-chip .mc-num{min-width:14px;text-align:center}
+@keyframes mcPulse{0%,100%{box-shadow:0 2px 8px rgba(163,101,31,.10)}50%{box-shadow:0 2px 14px rgba(163,101,31,.30)}}
+body.dim .mention-chip{background:#3d2f1d;border-color:#6b5231;color:#f3cf9a}
+
+/* 멘션 색 — 내 말풍선(진한 초록)에서도 읽히게 */
+.mention{font-weight:800;color:#2f6b4a;background:#e8f5ea;border-radius:6px;padding:0 3px}
+.msg.is-me .mention{color:#fff;background:rgba(255,255,255,.20)}
+body.dim .mention{background:#33513d;color:#b5dcbf}
+
+/* 방 탭 — 나를 부른 글이 있는 방 */
+.subtab.has-call{color:#a3651f}
+body.dim .subtab.has-call{color:#f3cf9a}
+.subtab-badge.has-call{background:#b8571f;box-shadow:0 0 0 3px rgba(184,87,31,.14)}
+
+/* 답글 연결 표시 */
+.msg-reply{
+  border:0;background:transparent;color:var(--ink-3);
+  font-size:12.5px;line-height:1;padding:2px 4px;cursor:pointer;border-radius:6px;
+}
+.msg-reply:active{background:var(--card-2)}
+.reply-quote{
+  border-left:3px solid rgba(47,107,74,.35);
+  padding:2px 0 2px 8px;margin-bottom:7px;
+  font-size:12.5px;line-height:1.45;color:var(--ink-3);
+}
+.reply-quote b{font-weight:800;color:var(--ink-2);margin-right:3px}
+.msg.is-me .reply-quote{border-left-color:rgba(255,255,255,.45);color:rgba(255,255,255,.82)}
+.msg.is-me .reply-quote b{color:#fff}
+
+/* 답글 대상 표시줄(입력창 위) */
+.reply-bar{
+  display:flex;align-items:center;gap:7px;
+  margin:0 12px 2px;padding:7px 10px;
+  background:var(--card-2);border:1px solid var(--line);border-radius:12px;
+  font-size:12.5px;color:var(--ink-2);
+}
+.reply-bar[hidden]{display:none}
+.reply-bar .rb-ico{font-size:13px;color:var(--mint-ink)}
+.reply-bar .rb-quote{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reply-bar .rb-quote b{font-weight:800;color:var(--ink)}
+.reply-bar .rb-close{border:0;background:transparent;color:var(--ink-3);font-size:14px;cursor:pointer;padding:2px 4px}
+body.dim .reply-bar{background:#2b3d32;border-color:#405844}
+
+/* 메시지 상태(ACK) 칩 */
+.acks{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:6px}
+.ack-btn,.ack-more{
+  border:1px dashed var(--line-strong);background:transparent;color:var(--ink-3);
+  font-family:var(--font);font-size:11px;font-weight:800;letter-spacing:-.2px;
+  border-radius:999px;padding:3px 9px;cursor:pointer;line-height:1.4;
+}
+.ack-btn:active,.ack-more:active{background:var(--card-2)}
+.ack-state{
+  font-size:11px;font-weight:800;border-radius:999px;padding:3px 9px;line-height:1.4;
+  border:1px solid transparent;white-space:nowrap;
+}
+.ack-state.ack-ack{background:#e8f1fb;color:#2f5c8f;border-color:#c9ddf3}
+.ack-state.ack-doing{background:#fdf3dc;color:#8a6214;border-color:#f0dfae}
+.ack-state.ack-done{background:#e6f5e9;color:#2f6b4a;border-color:#bfe0c7}
+.ack-state.ack-hold{background:#f7e9e6;color:#8f4a3c;border-color:#eccdc5}
+body.dim .ack-state.ack-ack{background:#22334a;color:#a9c9ee;border-color:#33506f}
+body.dim .ack-state.ack-doing{background:#3d3218;color:#f0d79a;border-color:#5b4a22}
+body.dim .ack-state.ack-done{background:#26402f;color:#b5dcbf;border-color:#3a6a4a}
+body.dim .ack-state.ack-hold{background:#3d2721;color:#eab7a9;border-color:#6a4036}
+.ack-pick{display:inline-flex;flex-wrap:wrap;gap:4px}
+.ack-chip{
+  border:1px solid var(--line-strong);background:#fff;color:var(--ink-2);
+  font-family:var(--font);font-size:11px;font-weight:800;
+  border-radius:999px;padding:3px 8px;cursor:pointer;line-height:1.4;
+}
+.ack-chip:active{transform:scale(.97)}
+.ack-chip.ack-done{border-color:#bfe0c7;color:#2f6b4a;background:#f2fbf4}
+.ack-chip.ack-hold{border-color:#eccdc5;color:#8f4a3c;background:#fdf5f3}
+.ack-chip.ack-doing{border-color:#f0dfae;color:#8a6214;background:#fffaef}
+.ack-chip.ack-ack{border-color:#c9ddf3;color:#2f5c8f;background:#f5faff}
+.ack-chip.ack-clear{color:var(--ink-3)}
+body.dim .ack-chip{background:#2b3d32;border-color:#405844;color:#c2d6c7}
+body.dim .ack-chip.ack-done{background:#26402f;border-color:#3a6a4a;color:#b5dcbf}
+body.dim .ack-chip.ack-hold{background:#3d2721;border-color:#6a4036;color:#eab7a9}
+body.dim .ack-chip.ack-doing{background:#3d3218;border-color:#5b4a22;color:#f0d79a}
+body.dim .ack-chip.ack-ack{background:#22334a;border-color:#33506f;color:#a9c9ee}
+
+/* 방금 도착한 멘션으로 이동했을 때 잠깐 강조 */
+.msg.is-callout .msg-bubble{outline:2px solid #e0a666;outline-offset:3px}
+
+/* 신선도 점 — 멤버 칩·플로어·조직도 */
+.person .pd-dot{width:6px;height:6px;border-radius:50%;background:#b9cbb6;margin-left:1px}
+.person .pd-dot.active{background:var(--green)}
+.person .pd-dot.idle{background:#dda94f}
+.person .pd-dot.stale{background:#c6c9c4}
+.fn-dot.warn{background:#dda94f;box-shadow:0 0 0 3px rgba(221,169,79,.18)}
+.fn-dot.off{background:#c6c9c4}
+.oc-dot.warn{background:#dda94f}
+.oc-dot.off{background:#c6c9c4}
+.oc-when{margin-top:2px;font-size:10px;font-weight:700;color:var(--ink-3)}
+.agent-state.warn{color:#9a7321}
+.agent-state.warn i{background:#dda94f;box-shadow:0 0 0 3px rgba(221,169,79,.18)}
+.agent-ago{font-style:normal;font-weight:600;color:var(--ink-3);margin-left:3px}
+
+/* 오늘 사용량 계측(AI한도 탭) */
+.budget{margin:12px 18px 0;padding:12px 14px;background:var(--card-2);border:1px solid var(--line);border-radius:16px}
+.bg-row{display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;color:var(--ink-2);margin:2px 0 5px}
+.bg-row b{font-weight:800;color:var(--ink)}
+.bg-track{height:8px;border-radius:999px;background:#e8eee4;border:1px solid var(--line);overflow:hidden;margin-bottom:9px}
+.bg-track i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#7fbf96,#2f6b4a)}
+.bg-track i.warn{background:linear-gradient(90deg,#e6c06a,#c9972f)}
+.bg-track i.hot{background:linear-gradient(90deg,#e09277,#c4543a)}
+.bg-note{margin:2px 0 0;font-size:11px;line-height:1.5;color:var(--ink-3)}
+body.dim .budget{background:#2b3d32;border-color:#405844}
+body.dim .bg-track{background:#24342b}
+
+/* 민감정보 경고 모달 */
+.warn-lead{margin:0 0 8px;font-size:14px;line-height:1.6;color:var(--ink)}
+.warn-note{margin:0;font-size:12.5px;line-height:1.65;color:var(--ink-3)}
+
+/* 이름·시각·버튼이 좁은 화면에서 겹치지 않게 */
+.msg-head{flex-wrap:wrap;row-gap:2px}
