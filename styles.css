@@ -405,7 +405,7 @@ body.dim .org-note{background:#2d4338;color:#a8c9b4}
   box-shadow:var(--shadow-sm);
 }
 body.dim .org-card{background:#2b3d32;border-color:#405844}
-.org-card.is-lead{grid-column:1/-1;border-color:#c9b8f0;background:linear-gradient(180deg,#f8f5ff,#efe9fe)}
+.org-card.is-lead{border-color:#c9b8f0;background:linear-gradient(180deg,#f8f5ff,#efe9fe)}
 body.dim .org-card.is-lead{background:linear-gradient(180deg,#332c4a,#2a2440);border-color:#6a5a94}
 .oc-av{
   position:relative;flex:0 0 32px;width:32px;height:32px;border-radius:10px;
