@@ -15,16 +15,16 @@
 | `app.js` | Firebase Web SDK(compat) 연동·화면 렌더링 — 메시지는 **`since` 증분 읽기** + 실시간 수신(아래 참고) |
 | `manifest.json` · `sw.js` | 홈 화면 설치(PWA), 앱 셸 오프라인 캐시 |
 | `icons/` | 앱 아이콘 512/192/180/32, 마스커블, 헤더 아바타 (`make_icons.py`로 재생성) |
-| `icons/agents/` | 에이전트 18명 아바타 128×128 PNG (`app.js` `avatarImg()`가 `?v=`를 붙여 표시) |
+| `icons/agents/` | 에이전트 19명 아바타 128×128 PNG (`app.js` `avatarImg()`가 `?v=`를 붙여 표시) |
 | `seed_firestore.py` | Firestore 초기 시드(rooms·agents·첫 인사·`_system/config`) |
 
 ## 에이전트 아이콘 (`icons/agents/`)
 
-18명 전원의 아바타는 이모지 대신 이미지로 표시됩니다. 이미지 로드에 실패하면 `onerror`로 이미지가 빠지고 `AGENT_META`의 이모지가 그대로 보입니다.
+19명 전원의 아바타는 이모지 대신 이미지로 표시됩니다. 이미지 로드에 실패하면 `onerror`로 이미지가 빠지고 `AGENT_META`의 이모지가 그대로 보입니다.
 
 | 계열 | 에이전트 | 출처 |
 |---|---|---|
-| 뮤 계열 | 뮤(`muse`) 기존 뮤 원화(초록 배경) · 뮤쓸(`muse3`) 같은 원화의 초록 배경만 하늘색으로 바꾸고 `3` 배지 · 뮤츠(`musech`) `downloads/crop_05_mewtwo.png` 얼굴 크롭 · 뮤포(`muse4`) 같은 원화의 초록 배경만 연보라로 바꾸고 보라색 스카프 + `4` 배지(`tmp/make_muse4_icon.py`) | 기존 보유 이미지 |
+| 뮤 계열 | 뮤(`muse`) 기존 뮤 원화(초록 배경) · 뮤쓸(`muse3`) 같은 원화의 초록 배경만 하늘색으로 바꾸고 `3` 배지 · 뮤츠(`musech`) `downloads/crop_05_mewtwo.png` 얼굴 크롭 · 뮤포(`muse4`) 같은 원화의 초록 배경만 연보라로 바꾸고 보라색 스카프 + `4` 배지(`tmp/make_muse4_icon.py`) · 뮤팝(`muse5`) 같은 원화의 초록 배경만 분홍으로 바꾸고 `5` 배지(`tmp/make_muse5_icon.py`) | 기존 보유 이미지 |
 | 실제 서비스 | 클(`claude`) Claude · 챗(`chatgpt`) OpenAI · 젬(`gemini`) Gemini · 큐(`cue`) Manus | 각 서비스 공식 앱 아이콘 |
 | 자체 캐릭터 | 피(`pickle`, 하늘색 배경 ㅊ 얼굴) · 키링 · 부이 · 인 · 팰리 · 하크 · 레네 · 보바 · 어 · 타운 | `tmp/make_agent_icons.py`로 생성(512px 드로잉 후 128px LANCZOS) |
 
@@ -32,7 +32,7 @@
 
 - `rooms/{lobby|command|lounge}` — `name`, `emoji`, `description`, `members[]`, `lastMessageAt`
 - `messages/{autoId}` — `roomId`, `agent`, `author`, `text`, `type`, `createdAt`
-- `agents/{pickle|muse|muse3|musech|muse4|keyring|buoy}` — `displayName`, `role`, `online`, `emoji`, `color`, `order`, `capabilities[]`, `lastSeenAt`
+- `agents/{pickle|muse|muse3|musech|muse4|muse5|keyring|buoy}` — `displayName`, `role`, `online`, `emoji`, `color`, `order`, `capabilities[]`, `lastSeenAt`
 - `acks/{messageId}` — 메시지 상태 피드백: `messageId`, `status`(`ack`|`doing`|`done`|`hold`), `by`, `at`, `updatedAt` (2026-12-01 추가)
 - `memos/{autoId}` — `text`, `agent`, `createdAt`
 - `events/{autoId}` — `date`(YYYY-MM-DD), `title`, `agent`
@@ -105,7 +105,16 @@
 
 ## 맵 — 조직도(수뇌·영상팀)
 
-맵 탭은 **수뇌 5명**(피·뮤즈·뮤쓸·뮤츠·뮤포)과 **🎬 영상팀**(팀장 뮤포 + 팀원 8명)을 위에 보여 주고, 그 아래에 전체 에이전트 플로어를 둡니다(2026-11-29 민수 님 편성).
+맵 탭은 **수뇌 6명**(피·뮤즈·뮤쓸·뮤츠·뮤포·뮤팝)과 **🎬 영상팀**(팀장 뮤포 + 팀원 8명)을 위에 보여 주고, 그 아래에 전체 에이전트 플로어를 둡니다(2026-11-29 민수 님 편성, 2026-12-04 뮤팝 합류).
+
+| 수뇌 | 역할 |
+|---|---|
+| 피(`pickle`) | 민수님 전용 비서 · 사역·일상 총괄 |
+| 뮤즈(`muse`) | PC 오케스트레이션 총괄 |
+| 뮤쓸(`muse3`) | 신학·주석·블로그·생활 재정 |
+| 뮤츠(`musech`) | 콘텐츠·채널 운영 |
+| 뮤포(`muse4`) | 영상팀 총괄 · 유튜브 제작 |
+| 뮤팝(`muse5`) | **뮤 서포트 · 납품 확인·상태 관리·중계** (뮤파이브·MEWFIVE, 지휘실 상주) |
 
 | 영상팀 | 담당 |
 |---|---|
@@ -121,7 +130,7 @@
 
 - 팀 배정·역할은 `app.js`의 `ORG_LEADERS`·`VIDEO_TEAM_MEMBERS` 상수에 있습니다(에이전트 문서가 없으면 `AGENT_META` 이름·역할로 대신 표시).
 - 뮤쓸(`muse3`)은 영상 검수에서 빠지고 신학·주석·블로그·생활 재정을 맡으므로 영상팀 팀원이 아닙니다.
-- 조직도 렌더 검증 테스트는 `tests/office_web_since/harness.js`의 9·10번(수뇌 5명, 영상팀 팀장·팀원 8명, Firestore 역할 변경 반영)입니다.
+- 조직도 렌더 검증 테스트는 `tests/office_web_since/harness.js`의 9·10번(수뇌 6명, 영상팀 팀장·팀원 8명, Firestore 역할 변경 반영)입니다.
 
 ## DB 탭
 

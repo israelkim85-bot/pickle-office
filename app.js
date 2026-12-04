@@ -19,6 +19,7 @@
     muse3:   { emoji: '📱', color: '#e4ecf8', name: '뮤쓸',      role: '신학·주석·블로그·생활 재정' },
     musech:  { emoji: '💠', color: '#e2f2f4', name: '뮤츠',      role: '콘텐츠·채널 운영' },
     muse4:   { emoji: '🟣', color: '#ede9fe', name: '뮤포',      role: '영상팀 총괄 · 유튜브 제작' },
+    muse5:   { emoji: '🎈', color: '#fbe3f0', name: '뮤팝',      role: '뮤 서포트 · 납품 확인·상태 관리·중계' },
     keyring: { emoji: '🔑', color: '#f7ebe4', name: '키링',      role: '설문·기프티콘·주문/배송' },
     buoy:    { emoji: '🛟', color: '#e9f0e6', name: '부이',      role: '재정·지원금·출석체크' },
     cue:     { emoji: '🎬', color: '#dbeafe', name: '큐',        role: '영상·로고스 조사' },
@@ -35,12 +36,13 @@
     boss:    { emoji: '👤', color: '#f6e7d4', name: '대장님',    role: '민수님' }
   };
 
-  /* ── 맵 조직도: 수뇌 + 영상팀 편성 (2026-11-29 민수 님 결정) ──
+  /* ── 맵 조직도: 수뇌 + 영상팀 편성 (2026-11-29 민수 님 결정, 2026-12-04 뮤팝 합류) ──
      · 영상팀 총괄은 뮤포(muse4) — 뮤 검수 없이 영상 주도·최종 검수
-     · 뮤쓸(muse3)은 영상 검수에서 빠지고 신학·주석·블로그·생활 재정에 집중 */
-  const ORG_LEADERS = ['pickle', 'muse', 'muse3', 'musech', 'muse4'];
+     · 뮤쓸(muse3)은 영상 검수에서 빠지고 신학·주석·블로그·생활 재정에 집중
+     · 뮤팝(muse5, 뮤파이브·MEWFIVE)은 다섯 번째 뮤즈 — 뮤 서포트(납품 확인·상태 관리·중계), 지휘실 상주 */
+  const ORG_LEADERS = ['pickle', 'muse', 'muse3', 'musech', 'muse4', 'muse5'];
   const ORG_LEADER_TAGS = {
-    pickle: '총괄', muse: '오케스트레이션', muse3: '일상·신학', musech: '콘텐츠·채널', muse4: '영상팀 팀장'
+    pickle: '총괄', muse: '오케스트레이션', muse3: '일상·신학', musech: '콘텐츠·채널', muse4: '영상팀 팀장', muse5: '뮤 서포트'
   };
   const VIDEO_TEAM_LEADER = 'muse4';
   const VIDEO_TEAM_MEMBERS = [
@@ -132,7 +134,7 @@
   const pad = function (n) { return (n < 10 ? '0' : '') + n; };
 
   /* 에이전트 아이콘 아바타 — 아이콘 이미지를 깔고, 로드 실패 시 기존 이모지가 그대로 보인다 */
-  const AVATAR_V = '16-2';
+  const AVATAR_V = '18';
   function avatarSrc(id) { return 'icons/agents/' + encodeURIComponent(id) + '.png?v=' + AVATAR_V; }
   function avatarImg(a, cls) {
     if (!a || !a.id || a.id === 'boss') return '';
@@ -1128,7 +1130,7 @@
 
     /* 1) 수뇌 */
     html += '<section class="org-block org-lead">' +
-      '<div class="org-head"><h3>🧠 수뇌</h3><span class="org-note">공장 총괄 · 5명</span></div>' +
+      '<div class="org-head"><h3>🧠 수뇌</h3><span class="org-note">공장 총괄 · 6명</span></div>' +
       '<div class="org-grid">' +
       ORG_LEADERS.map(function (id) {
         var a = agentOf(id);
