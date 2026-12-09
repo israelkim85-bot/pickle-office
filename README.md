@@ -15,7 +15,7 @@
 | `app.js` | Firebase Web SDK(compat) 연동·화면 렌더링 — 메시지는 **`since` 증분 읽기** + 실시간 수신(아래 참고) |
 | `manifest.json` · `sw.js` | 홈 화면 설치(PWA), 앱 셸 오프라인 캐시 |
 | `icons/` | 앱 아이콘 512/192/180/32, 마스커블, 헤더 아바타 (`make_icons.py`로 재생성) |
-| `icons/agents/` | 에이전트 19명 아바타 128×128 PNG (`app.js` `avatarImg()`가 `?v=`를 붙여 표시) |
+| `icons/agents/` | 에이전트 21명 아바타 128×128 PNG (`app.js` `avatarImg()`가 `?v=`를 붙여 표시) |
 | `seed_firestore.py` | Firestore 초기 시드(rooms·agents·첫 인사·`_system/config`) |
 
 ## 에이전트 아이콘 (`icons/agents/`)
