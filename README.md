@@ -119,7 +119,7 @@
 ## 검증
 
 - `cd tests/office_web_since && node harness.js` — **57/57 PASS** (기존 since·배지·조직도 동작)
-- `cd tests/office_web_realtime && node harness.js` — **80/80 PASS** (ACK·답글·멘션·신선도·안전·계측 + v20 지시함·완료 필터·소통 지표·답글 안전 31건)
+- `cd tests/office_web_realtime && node harness.js` — **82/82 PASS** (ACK·답글·멘션·신선도·안전·계측 + v20 지시함·완료 필터·소통 지표·답글 안전 35건)
 - `node --check app.js sw.js` — 통과
 - `python3 office_web/tools/office_health_check.py --offline` — 10/10 PASS
 - jsdom 구동: `NODE_PATH=/workspace/tmp/office_test/node_modules`, node는 `/workspace/tools/node/bin`
