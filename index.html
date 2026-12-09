@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=19-1">
+<link rel="stylesheet" href="styles.css?v=20-1">
 </head>
 <body>
 
@@ -74,6 +74,14 @@
         <button class="refresh-btn" id="refreshBtn" type="button" aria-label="마지막 확인 이후 새 글 확인">⟳ 확인</button>
       </div>
       <div class="room-people" id="roomPeople" hidden></div>
+      <div class="pulse" id="pulseBar" hidden></div>
+      <div class="chat-filter" id="chatFilter">
+        <button class="cf-chip" id="inboxBtn" type="button" aria-pressed="false">📥 내 앞 지시<span class="cf-num" id="inboxNum">0</span></button>
+        <button class="cf-chip" id="todoBtn" type="button" aria-pressed="false">⏳ 완료 안 됨<span class="cf-num" id="todoNum">0</span></button>
+        <label class="cf-who">나 <select id="whoSel" aria-label="내가 누구인지 고르기"></select></label>
+        <button class="cf-chip cf-to" id="toBtn" type="button" aria-expanded="false">👤 받는 사람</button>
+      </div>
+      <div class="to-row" id="toRow" hidden></div>
       <div class="chat" id="chatList" aria-live="polite"></div>
       <div class="reply-bar" id="replyBar" hidden></div>
       <form class="composer" id="composer" autocomplete="off">
@@ -214,6 +222,6 @@
 
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
-<script src="app.js?v=19-1"></script>
+<script src="app.js?v=20-1"></script>
 </body>
 </html>

@@ -81,6 +81,13 @@
   ];
   const ACK_LIMIT = 120;
 
+  /* ── v20: 지시함 · 완료 필터 · 소통 지표 ──
+     · 메시지에 `to`(지시 받을 에이전트 ID, 배열도 허용)나 `assignee`가 있으면 그 사람 앞 지시다.
+     · 필터는 모두 기기에 이미 받아 둔 메시지·상태로만 계산한다(추가 읽기 0). */
+  const VIEWER_KEY = 'office.viewer.v1';   // 이 화면에서 '나'로 볼 에이전트
+  const SILENT_MS = 6 * 60 * 60 * 1000;    // 이 시간 넘게 글을 안 남긴 멤버 = 조용한 뮤즈
+  const FLOW_MS = 60 * 60 * 1000;          // 최근 1시간 = 대화가 도는지 보는 창
+
   /* ── 신선도 기준: lastSeenAt이 얼마나 오래됐는지로 근무/대기/오프라인 판단 ── */
   const PRESENCE_ACTIVE_MS = 10 * 60 * 1000;   // 10분 안에 흔적 = 근무 중
   const PRESENCE_IDLE_MS = 60 * 60 * 1000;     // 1시간 안 = 대기
@@ -112,6 +119,12 @@
     acks: {},        // messageId -> { status, by, at }
     ackOpen: null,   // ACK 선택 칩을 펼친 메시지 ID
     replyTo: null,   // 답글 대상 { id, text, who, roomId }
+    who: 'pickle',   // 이 화면에서 '나'로 보는 에이전트(지시함 기준)
+    inboxOn: false,  // 내 앞 지시만 모아 보기
+    todoOn: false,   // 완료 안 된 지시만 보기
+    sendTo: '',      // 보낼 글의 받는 사람(빈 값 = 전체)
+    toOpen: false,   // 받는 사람 고르기 줄 펼침
+    whoSig: '',      // '나' 선택 목록 시그니처(불필요한 재렌더 방지)
     mentionCount: 0,
     mentionRooms: {},
     calloutId: null,
@@ -188,6 +201,51 @@
   }
   const BOSS_MENTION_RE = /@\s*(대장님?|민수|all|전원)/;
   function mentionsBoss(text) { return BOSS_MENTION_RE.test(String(text || '')); }
+
+  /* ── v20 지시함 도우미 ──
+     `to`는 문자열·배열 모두 받는다. assignee도 같은 뜻으로 본다.
+     필드가 없는 예전 글은 빈 배열 → 어느 지시함에도 들어가지 않는다(깨지지 않음). */
+  function normTargets(v) {
+    if (!v) return [];
+    if (Array.isArray(v)) return v.map(String).filter(Boolean);
+    if (typeof v === 'object' && Array.isArray(v.values)) return v.values.map(String).filter(Boolean);
+    return String(v).split(/[,\s]+/).filter(Boolean);
+  }
+  function msgTargets(m) {
+    if (!m) return [];
+    var t = normTargets(m.to);
+    normTargets(m.assignee).forEach(function (x) { if (t.indexOf(x) < 0) t.push(x); });
+    return t;
+  }
+  function hasTarget(m) { return msgTargets(m).length > 0; }
+  function isDone(m) { var a = m && state.acks[m.id]; return !!(a && a.status === 'done'); }
+  /* '지시' = 누군가에게 지정됐거나(to/assignee) ACK가 달린 글. 잡담 전체를 지시로 세지 않는다. */
+  function isInstruction(m) { return hasTarget(m) || !!(m && state.acks[m.id]); }
+  function agentDisplay(id) { return id === 'boss' ? '대장님' : (agentOf(id).displayName || id); }
+
+  /* 본문이 그 에이전트를 @이름으로 불렀는지 — 더 긴 이름의 앞부분(@뮤 ↔ @뮤즈)은 제외 */
+  function mentionOf(text, id) {
+    var name = agentDisplay(id);
+    if (!name || name === id) return false;
+    try {
+      return new RegExp('@\\s*' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![가-힣A-Za-z0-9])').test(String(text || ''));
+    } catch (e) { return false; }
+  }
+
+  /* 그 에이전트 앞으로 온 글인가 — to/assignee 지정 또는 @이름 멘션 (to가 all/전원이면 전원) */
+  function addressedTo(m, id) {
+    if (!m || !id) return false;
+    var t = msgTargets(m);
+    if (t.indexOf(id) >= 0 || t.indexOf('all') >= 0 || t.indexOf('전원') >= 0) return true;
+    return mentionOf(m.text, id);
+  }
+
+  /* 지시 받은 사람 표시 — '→ 뮤포 · 키링' */
+  function toLabel(m) {
+    var t = msgTargets(m).filter(function (x) { return x !== 'all' && x !== '전원'; });
+    if (!t.length) return (msgTargets(m).length ? '전원' : '');
+    return t.map(function (x) { return agentDisplay(x); }).join(' · ');
+  }
 
   /* 이스케이프한 본문에 멘션만 색을 입힌다(원문 HTML은 절대 통과시키지 않음) */
   function messageHTML(text) {
@@ -538,6 +596,10 @@
       text: d.text || '',
       type: d.type || 'text',
       replyTo: d.replyTo || '',
+      replyText: d.replyText || '',
+      replyWho: d.replyWho || '',
+      to: d.to || '',
+      assignee: d.assignee || '',
       createdAt: toDate(d.createdAt)
     };
   }
@@ -568,7 +630,7 @@
       obj.messages.forEach(function (m) {
         var d = toDate(m.t);
         if (!m || !m.id || !d) return;
-        list.push({ id: m.id, roomId: m.roomId || 'lobby', agent: m.agent || 'muse', author: m.author || '', text: m.text || '', type: m.type || 'text', replyTo: m.replyTo || '', createdAt: d });
+        list.push({ id: m.id, roomId: m.roomId || 'lobby', agent: m.agent || 'muse', author: m.author || '', text: m.text || '', type: m.type || 'text', replyTo: m.replyTo || '', replyText: m.replyText || '', replyWho: m.replyWho || '', to: m.to || '', assignee: m.assignee || '', createdAt: d });
       });
       if (!list.length) return false;
       list.sort(byCreatedAt);
@@ -583,7 +645,7 @@
   function saveMsgCache() {
     try {
       var keep = state.messages.filter(function (m) { return !m.pending && m.createdAt; }).slice(-MSG_KEEP).map(function (m) {
-        return { id: m.id, roomId: m.roomId, agent: m.agent, author: m.author, text: m.text, type: m.type, replyTo: m.replyTo || '', t: m.createdAt.toISOString() };
+        return { id: m.id, roomId: m.roomId, agent: m.agent, author: m.author, text: m.text, type: m.type, replyTo: m.replyTo || '', replyText: m.replyText || '', replyWho: m.replyWho || '', to: m.to || '', assignee: m.assignee || '', t: m.createdAt.toISOString() };
       });
       localStorage.setItem(MSG_CACHE_KEY, JSON.stringify({
         since: msgSince ? msgSince.toISOString() : null,
@@ -812,16 +874,36 @@
     });
   }
 
-  /* 보내는 중 말풍선 — 서버 시각이 붙기 전에도 바로 보이게 */
+  /* 보내는 중 말풍선 — 서버 시각이 붙기 전에도 바로 보이게.
+     실패·무응답이어도 말풍선을 지우지 않고 표시를 바꿔 남긴다(사라진 것처럼 보이지 않게). */
   var echoSeq = 0;
-  function addEcho(roomId, text) {
+  function addEcho(payload) {
     var echo = {
-      id: 'local-' + (++echoSeq), roomId: roomId, agent: 'boss', author: '대장님',
-      text: text, type: 'text', createdAt: new Date(), pending: true
+      id: 'local-' + (++echoSeq), roomId: payload.roomId, agent: 'boss', author: '대장님',
+      text: payload.text, type: 'text', createdAt: new Date(),
+      replyTo: payload.replyTo || '', replyText: payload.replyText || '', replyWho: payload.replyWho || '',
+      to: payload.to || '',
+      pending: true,
+      out: {
+        roomId: payload.roomId, text: payload.text,
+        replyTo: payload.replyTo || '', replyText: payload.replyText || '', replyWho: payload.replyWho || '',
+        to: payload.to || ''
+      }
     };
     state.messages.push(echo);
     renderChat();
     return echo.id;
+  }
+  function findMsg(id) {
+    var found = null;
+    state.messages.forEach(function (m) { if (m.id === id) found = m; });
+    return found;
+  }
+  function markEcho(echoId, flags) {
+    var m = findMsg(echoId);
+    if (!m || !m.pending) return;
+    Object.keys(flags).forEach(function (k) { m[k] = flags[k]; });
+    renderChat();
   }
   function dropEcho(id) {
     state.messages = state.messages.filter(function (m) { return m.id !== id; });
@@ -900,6 +982,73 @@
       '<div class="bg-row"><span>쓰기 ' + w.toLocaleString() + ' / ' + BUDGET_WRITES.toLocaleString() + '</span><b>' + wp + '%</b></div>' +
       '<div class="bg-track"><i class="' + (wp >= 80 ? 'hot' : '') + '" style="width:' + wp + '%"></i></div>' +
       '<p class="bg-note">이 기기에서 센 추정값입니다. 실시간 리스너는 바뀌는 문서만 읽습니다.</p>';
+  }
+
+  /* ── v20 소통 지표: 이 방에서 대화가 도는지 한눈에 ──
+     마지막 글 시각, 최근 1시간 뮤즈(대장님 제외) 대화 건수·말한 사람 수,
+     6시간 넘게 말이 없는 멤버(가장 오래 조용한 사람). 모두 기기 캐시로만 계산한다. */
+  function roomPulse(roomId) {
+    var now = Date.now();
+    var msgs = state.messages.filter(function (m) {
+      return m.roomId === roomId && !m.pending && m.createdAt && m.agent !== 'boss';
+    });
+    var last = msgs.length ? msgs[msgs.length - 1] : null;
+    var recent = msgs.filter(function (m) { return now - m.createdAt.getTime() <= FLOW_MS; });
+    var speakers = [];
+    recent.forEach(function (m) { if (speakers.indexOf(m.agent) < 0) speakers.push(m.agent); });
+
+    var r = state.rooms[roomId] || {};
+    var members = (Array.isArray(r.members) ? r.members : []).filter(function (id) { return id && id !== 'boss'; });
+    if (!members.length) members = state.agents.map(function (a) { return a.id; }).filter(function (id) { return id !== 'boss'; });
+    var lastBy = {};
+    msgs.forEach(function (m) { lastBy[m.agent] = m.createdAt.getTime(); });
+    var silent = [];
+    members.forEach(function (id) {
+      var t = lastBy[id];
+      var ago = t ? now - t : Infinity;   // 캐시보다 오래된 글뿐이면 기록 없음으로 본다
+      if (ago > SILENT_MS) silent.push({ id: id, ago: ago });
+    });
+    silent.sort(function (a, b) { return b.ago - a.ago; });
+    return {
+      roomId: roomId,
+      lastAt: last ? last.createdAt.getTime() : null,
+      lastAgo: last ? now - last.createdAt.getTime() : null,
+      recentCount: recent.length,
+      speakerCount: speakers.length,
+      speakers: speakers,
+      silent: silent,
+      memberCount: members.length
+    };
+  }
+
+  function fmtSilent(ago) {
+    if (ago === Infinity || ago == null) return '기록 없음';
+    if (ago >= 48 * 3600 * 1000) return Math.floor(ago / 86400000) + '일';
+    return Math.max(1, Math.floor(ago / 3600000)) + '시간';
+  }
+
+  function renderPulse() {
+    var box = $('#pulseBar');
+    if (!box) return;
+    var p = roomPulse(state.room);
+    var r = roomInfo(state.room);
+    var items = [];
+    items.push('<span class="pl-last">' + (p.lastAgo == null ? '🚫 마지막 글 없음' : '🕐 마지막 글 ' + esc(fmtAgo(p.lastAt))) + '</span>');
+    items.push('<span>최근 1시간 뮤즈 대화 ' + p.recentCount + '건' + (p.speakerCount ? ' · ' + p.speakerCount + '명' : '') + '</span>');
+    if (p.silent.length) {
+      var top = p.silent[0];
+      items.push('<span class="pl-warn">🔕 말 없이 ' + fmtSilent(top.ago) + ' ' + p.silent.length + '명<span class="pl-top">(최장 ' + esc(agentDisplay(top.id)) + ')</span></span>');
+    } else {
+      items.push('<span class="pl-ok">🔔 모두 ' + (SILENT_MS / 3600000) + '시간 안에 말함</span>');
+    }
+    /* 어느 방에 있든 지휘실의 마지막 말이 언제였는지는 함께 보여 준다 */
+    if (state.room !== 'command') {
+      var cp = roomPulse('command');
+      items.push('<span class="pl-cmd">🩵 지휘실 ' + (cp.lastAgo == null ? '아직 글 없음' : fmtAgo(cp.lastAt)) + '</span>');
+    }
+    box.innerHTML = '<b class="pl-title">' + r.emoji + ' ' + esc(r.name) + ' 소통</b>' + items.join('');
+    box.setAttribute('aria-label', r.name + ' 소통 상태 · ' + items.map(function (x) { return x.replace(/<[^>]+>/g, ''); }).join(' · '));
+    box.hidden = false;
   }
 
   /* ── 회의실 방 목록(rooms 컬렉션 기반 동적 렌더) ── */
@@ -1025,9 +1174,11 @@
   function renderChat() {
     var box = $('#chatList');
     var nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
-    var msgs = state.messages.filter(function (m) { return m.roomId === state.room; });
+    var msgs = chatMessages();
     if (!msgs.length) {
-      box.innerHTML = '<div class="chat-empty"><strong>아직 대화가 없습니다</strong>아래 입력창에 지시를 한 줄 남겨 보세요.<br>@all 을 붙이면 전원에게 전달됩니다.</div>';
+      box.innerHTML = chatEmptyHTML();
+      renderChatFilter();
+      renderPulse();
       return;
     }
     var byId = {};
@@ -1037,12 +1188,21 @@
       var isMe = m.agent === 'boss';
       var name = isMe ? '대장님' : (a.displayName || m.author);
       var isSaved = isSavedMsg(m.id);
+      var to = toLabel(m);
+      var timeLabel = m.failed ? '⚠ 전송 실패' : m.confirm ? '⚠ 전송 확인 필요' : m.pending ? '보내는 중…' : fmtTime(m.createdAt);
+      var roomTag = (state.inboxOn && m.roomId !== state.room)
+        ? '<button class="msg-room" type="button" data-jump-room="' + esc(m.roomId) + '">' + esc(roomInfo(m.roomId).emoji + ' ' + roomInfo(m.roomId).name) + '</button>'
+        : '';
       return '<div class="msg' + (isMe ? ' is-me' : '') + (m.pending ? ' is-pending' : '') +
+        (m.failed ? ' is-failed' : '') +
         (state.calloutId === m.id ? ' is-callout' : '') + '" data-msg="' + esc(m.id) + '">' +
         '<div class="msg-avatar" style="background:' + esc(a.color) + '">' + a.emoji + avatarImg(a) + '</div>' +
         '<div class="msg-body">' +
         '<div class="msg-head"><span class="msg-name">' + esc(name) + '</span>' +
-        '<span class="msg-time">' + (m.pending ? '보내는 중…' : fmtTime(m.createdAt)) + '</span>' +
+        '<span class="msg-time' + (m.failed || m.confirm ? ' is-warn' : '') + '">' + esc(timeLabel) + '</span>' +
+        roomTag +
+        (to ? '<span class="msg-to" title="지시 받는 사람">→ ' + esc(to) + '</span>' : '') +
+        ((m.failed || m.confirm) ? '<button class="msg-retry" type="button" data-retry="' + esc(m.id) + '">다시 보내기</button>' : '') +
         (m.pending ? '' : '<button class="msg-reply" type="button" data-reply="' + esc(m.id) + '" aria-label="이 글에 답글">↩</button>' +
           '<button class="msg-save' + (isSaved ? ' on' : '') + '" type="button" data-archive-msg="' + esc(m.id) + '" ' +
           'aria-label="이 메시지를 DB에 저장">' + (isSaved ? '저장됨' : 'DB저장') + '</button>') +
@@ -1053,15 +1213,146 @@
     }).join('');
     box.innerHTML = html;
     if (nearBottom) box.scrollTop = box.scrollHeight;
+    renderChatFilter();
+    renderPulse();
   }
 
-  /* 답글 연결 표시 — 원문을 말풍선 안에 인용해 보여 준다 */
+  /* 화면에 보여 줄 글 — 방 전체 또는 (내 앞 지시) × (완료 안 됨) 조합.
+     모두 이미 받아 둔 메시지·acks 상태로만 거른다(추가 읽기 0). */
+  function chatMessages() {
+    var who = state.who;
+    return state.messages.filter(function (m) {
+      if (state.inboxOn) {
+        if (m.pending) return false;                     // 보내는 중인 내 글은 지시함에 넣지 않는다
+        if (m.agent === who) return false;               // 내가 쓴 글은 내 지시함에 넣지 않는다
+        if (!addressedTo(m, who)) return false;
+      } else if (m.roomId !== state.room) {
+        return false;
+      }
+      if (state.todoOn && !(isInstruction(m) && !isDone(m))) return false;
+      return true;
+    });
+  }
+
+  function chatEmptyHTML() {
+    if (state.inboxOn) {
+      return '<div class="chat-empty"><strong>' + esc(agentDisplay(state.who)) + ' 앞 지시가 없습니다</strong>' +
+        '받는 사람을 지정해 보내거나, 본문에 @' + esc(agentDisplay(state.who)) + ' 을 넣어 부르면 여기에 모입니다.<br>' +
+        (state.todoOn ? '완료 안 된 지시만 보고 있습니다.' : '모든 방의 글을 함께 봅니다.') + '</div>';
+    }
+    if (state.todoOn) {
+      return '<div class="chat-empty"><strong>완료 안 된 지시가 없습니다</strong>이 방의 지시(to·assignee 지정 또는 ACK 달린 글)는 모두 완료 상태입니다.</div>';
+    }
+    return '<div class="chat-empty"><strong>아직 대화가 없습니다</strong>아래 입력창에 지시를 한 줄 남겨 보세요.<br>@all 을 붙이면 전원에게 전달됩니다.</div>';
+  }
+
+  /* 지시함·완료 필터·'나' 선택·받는 사람 단추 */
+  function renderChatFilter() {
+    var inboxBtn = $('#inboxBtn'), todoBtn = $('#todoBtn');
+    if (!inboxBtn || !todoBtn) return;
+    var who = state.who;
+    var inboxN = 0, todoN = 0;
+    state.messages.forEach(function (m) {
+      if (m.pending) return;
+      if (m.agent === who || !addressedTo(m, who)) return;
+      inboxN++;
+      if (state.inboxOn && isInstruction(m) && !isDone(m)) todoN++;
+    });
+    if (!state.inboxOn) {
+      state.messages.forEach(function (m) {
+        if (m.pending || m.roomId !== state.room) return;
+        if (isInstruction(m) && !isDone(m)) todoN++;
+      });
+    }
+    inboxBtn.classList.toggle('is-on', state.inboxOn);
+    inboxBtn.setAttribute('aria-pressed', state.inboxOn ? 'true' : 'false');
+    $('#inboxNum').textContent = inboxN > 99 ? '99+' : String(inboxN);
+    todoBtn.classList.toggle('is-on', state.todoOn);
+    todoBtn.setAttribute('aria-pressed', state.todoOn ? 'true' : 'false');
+    $('#todoNum').textContent = todoN > 99 ? '99+' : String(todoN);
+
+    var toBtn = $('#toBtn');
+    if (toBtn) {
+      toBtn.textContent = '👤 ' + (state.sendTo ? agentDisplay(state.sendTo) + '에게' : '받는 사람');
+      toBtn.classList.toggle('is-on', !!state.sendTo);
+      toBtn.setAttribute('aria-expanded', state.toOpen ? 'true' : 'false');
+    }
+    renderWhoSelect();
+  }
+
+  function renderWhoSelect() {
+    var sel = $('#whoSel');
+    if (!sel) return;
+    var list = state.agents.filter(function (a) { return a.id !== 'boss'; });
+    if (!list.length) {
+      list = Object.keys(AGENT_META).filter(function (k) { return k !== 'boss'; }).map(function (k) { return { id: k, displayName: AGENT_META[k].name }; });
+    }
+    var sig = list.map(function (a) { return a.id; }).join(',') + '|' + state.who;
+    if (sig === state.whoSig) return;
+    state.whoSig = sig;
+    if (!list.some(function (a) { return a.id === state.who; })) state.who = list.length ? list[0].id : 'pickle';
+    sel.innerHTML = list.map(function (a) {
+      return '<option value="' + esc(a.id) + '"' + (a.id === state.who ? ' selected' : '') + '>' + esc(a.displayName) + '</option>';
+    }).join('');
+  }
+
+  /* 받는 사람 고르기 — 단추를 누르면 펼칩니다 */
+  function renderToRow() {
+    var row = $('#toRow');
+    if (!row) return;
+    row.hidden = !state.toOpen;
+    if (!state.toOpen) return;
+    var list = state.agents.filter(function (a) { return a.id !== 'boss'; });
+    if (!list.length) list = Object.keys(AGENT_META).filter(function (k) { return k !== 'boss'; }).map(function (k) { return { id: k, displayName: AGENT_META[k].name }; });
+    var chips = '<button class="to-chip' + (state.sendTo ? '' : ' is-on') + '" type="button" data-to="">전체</button>';
+    chips += list.map(function (a) {
+      return '<button class="to-chip' + (state.sendTo === a.id ? ' is-on' : '') + '" type="button" data-to="' + esc(a.id) + '">' + esc(a.displayName) + '</button>';
+    }).join('');
+    row.innerHTML = '<span class="to-note">이 사람 앞 지시로 보냅니다</span>' + chips;
+  }
+
+  function setSendTo(id) {
+    state.sendTo = id || '';
+    state.toOpen = false;
+    renderToRow();
+    renderChatFilter();
+    var input = $('#msgInput');
+    if (input) {
+      input.placeholder = state.sendTo
+        ? agentDisplay(state.sendTo) + '에게 지시를 한 줄로 (@all = 전원)'
+        : '대장님, 지시를 한 줄로 (@all = 전원)';
+      input.focus();
+    }
+  }
+
+  /* 답글 연결 표시 — 원문을 말풍선 안에 인용해 보여 준다.
+     원문이 이 기기의 화면 창(최근 300건) 밖으로 밀려나도, 보낼 때 함께 담아 둔
+     replyText·replyWho로 인용을 유지한다(‘삭제된 것처럼’ 보이지 않게). */
   function replyQuoteHTML(m, byId) {
     if (!m.replyTo) return '';
     var p = byId[m.replyTo] || null;
-    var who = p ? (p.agent === 'boss' ? '대장님' : agentOf(p.agent).displayName) : '이전 글';
-    var txt = p ? String(p.text || '') : '(불러오지 못한 글)';
+    var who = p ? (p.agent === 'boss' ? '대장님' : agentOf(p.agent).displayName) : (m.replyWho || '이전 글');
+    var txt = p ? String(p.text || '') : String(m.replyText || '');
+    if (!txt) {
+      /* 예전에 달린 답글·다른 기기에서 달린 답글에는 원문 스냅샷이 없다.
+         누를 때만 그 글 한 건을 읽어 온다(추가 읽기 1건). */
+      return '<div class="reply-quote"><b>' + esc(who) + '</b> ' +
+        '<button class="rq-load" type="button" data-load-parent="' + esc(m.replyTo) + '">원문 불러오기</button></div>';
+    }
     return '<div class="reply-quote"><b>' + esc(who) + '</b> ' + esc(txt.slice(0, 60)) + (txt.length > 60 ? '…' : '') + '</div>';
+  }
+
+  /* 답글 원문 한 건만 읽어 찾아 붙인다(목록에 없을 때만, 누를 때만) */
+  function loadParent(id) {
+    if (!db || !id) return;
+    if (findMsg(id)) { renderChat(); return; }
+    db.collection('messages').doc(id).get().then(function (doc) {
+      if (!doc || !doc.exists) { toast('원문 글이 DB에 없습니다.'); return; }
+      bumpBudget('read', 1);
+      mergeMessages([msgFromDoc(doc)]);
+      renderChat();
+      saveMsgCache();
+    }).catch(function () { toast('원문을 불러오지 못했습니다.'); });
   }
 
   /* 메시지 상태 피드백 — 누구나(대장님·에이전트) 한눈에 보고 바꿀 수 있다 */
@@ -1198,10 +1489,12 @@
     var now = new Date();
     var todayMsgs = state.messages.filter(function (m) { return m.createdAt && sameDay(m.createdAt, now); });
     var ackCount = Object.keys(state.acks).filter(function (k) { return state.acks[k] && state.acks[k].status; }).length;
+    var todoCount = state.messages.filter(function (m) { return !m.pending && isInstruction(m) && !isDone(m); }).length;
     var stats = [
       { n: onlineCount() + '/' + state.agents.length, l: '근무 중 에이전트' },
       { n: String(todayMsgs.length), l: '오늘 메시지' },
       { n: String(ackCount), l: 'ACK 달린 글' },
+      { n: String(todoCount), l: '완료 안 된 지시' },
       { n: state.budget.reads.toLocaleString(), l: '오늘 읽기 (무료 5만)' },
       { n: String(state.memos.length), l: '저장된 메모' },
       { n: String(state.events.length), l: '등록된 일정' }
@@ -1461,6 +1754,7 @@
   function setRoom(room) {
     state.room = room;
     state.ackOpen = null;
+    if (state.inboxOn) state.inboxOn = false;   // 방을 직접 고르면 그 방 전체를 보여 준다
     if (state.replyTo && state.replyTo.roomId !== room) { state.replyTo = null; renderReplyBar(); }
     markRoomSeen(room);
     computeUnread();
@@ -1470,7 +1764,7 @@
       b.classList.toggle('is-active', on);
       b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
-    renderRoomMeta(); renderRoomPeople(); renderChat(); renderSubtabs();
+    renderRoomMeta(); renderRoomPeople(); renderPulse(); renderChat(); renderSubtabs();
     scrollActiveSubtab();
   }
 
@@ -1499,40 +1793,82 @@
 
   function deliver(text) {
     if (!db) { toast('AI 서버에 연결되지 않았습니다.'); return; }
-    var room = state.room;
-    var reply = state.replyTo;
+    var payload = buildPayload(text);
+    var echoId = addEcho(payload);
+    state.replyTo = null;
+    renderReplyBar();
+    postMessage(payload, echoId);
+    /* 실시간 수신이 늦거나 끊겨도 말풍선을 지우지 않는다.
+       먼저 since 이후를 한 번 확인하고, 그래도 안 오면 '전송 확인 필요'로 남긴다. */
+    setTimeout(function () {
+      var e = findMsg(echoId);
+      if (!e || !e.pending) return;
+      checkNew(true);
+      setTimeout(function () {
+        var e2 = findMsg(echoId);
+        if (!e2 || !e2.pending || e2.failed) return;
+        markEcho(echoId, { confirm: true });
+      }, 8000);
+    }, 12000);
+  }
+
+  /* 보낼 문서 — 답글이면 원문 내용을 조금 함께 담아 두어, 나중에 원문이 화면 창 밖으로
+     밀려나도 인용이 '(불러오지 못한 글)'로 바뀌지 않게 한다. */
+  function buildPayload(text) {
     var payload = {
-      roomId: room,
+      roomId: state.room,
       agent: 'boss',
       author: '대장님',
       text: text,
       type: 'text',
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
     };
-    if (reply && reply.id) payload.replyTo = reply.id;
+    var reply = state.replyTo;
+    if (reply && reply.id) {
+      payload.replyTo = reply.id;
+      payload.replyText = String(reply.text || '').slice(0, 140);
+      payload.replyWho = reply.who || '';
+    }
+    if (state.sendTo) payload.to = state.sendTo;   // 지시 받을 에이전트(없으면 전체 글)
+    return payload;
+  }
+
+  function postMessage(payload, echoId) {
     state.lastSendAt = Date.now();
-    var echoId = addEcho(room, text);
-    state.replyTo = null;
-    renderReplyBar();
-    // 실시간 수신이 끊겼을 때 '보내는 중'이 계속 남지 않도록 안전장치
-    setTimeout(function () {
-      var still = state.messages.some(function (m) { return m.id === echoId; });
-      if (!still) return;
-      dropEcho(echoId); renderChat(); checkNew(true);
-    }, 12000);
     db.collection('messages').add(payload).then(function () {
       bumpBudget('write', 1);
-      markRoomSeen(room);
-      db.collection('rooms').doc(room).set({
+      markRoomSeen(payload.roomId);
+      db.collection('rooms').doc(payload.roomId).set({
         lastMessageAt: firebase.firestore.FieldValue.serverTimestamp()
       }, { merge: true }).catch(function () {});
-      if (text.indexOf('@all') >= 0) toast('전원에게 전달했습니다.');
+      if (String(payload.text).indexOf('@all') >= 0) toast('전원에게 전달했습니다.');
+      else if (payload.to) toast(agentDisplay(payload.to) + ' 앞으로 보냈습니다.');
     }).catch(function (err) {
       console.error(err);
-      dropEcho(echoId); renderChat();
+      // 말풍선을 지우면 '보낸 글이 삭제됐다'로 보인다 — 실패 표시를 달아 남기고 다시 보낼 수 있게 한다
+      markEcho(echoId, { failed: true, confirm: false });
       if (isQuotaError(err)) { toast('오늘 쓰기 한도에 닿았습니다. 내일 다시 보낼 수 있습니다.'); return; }
-      toast('전송 실패: ' + (err.code || '권한 또는 네트워크 확인'));
+      toast('전송 실패 — 말풍선의 ‘다시 보내기’를 눌러 주세요.');
     });
+  }
+
+  /* 전송 실패·확인 필요 말풍선을 같은 내용으로 다시 보낸다 */
+  function retrySend(echoId) {
+    var e = findMsg(echoId);
+    if (!e || !db) return;
+    var out = e.out || { roomId: e.roomId, text: e.text };
+    var payload = {
+      roomId: out.roomId,
+      agent: 'boss',
+      author: '대장님',
+      text: out.text,
+      type: 'text',
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    };
+    if (out.replyTo) { payload.replyTo = out.replyTo; if (out.replyText) payload.replyText = out.replyText; if (out.replyWho) payload.replyWho = out.replyWho; }
+    if (out.to) payload.to = out.to;
+    markEcho(echoId, { failed: false, confirm: false, pending: true });
+    postMessage(payload, echoId);
   }
 
   /* ── 메시지 상태(ACK) 쓰기 — 누가 바꿔도 acks 컬렉션 하나에 모인다 ── */
@@ -1630,6 +1966,36 @@
     var mc = $('#mentionChip');
     if (mc) mc.addEventListener('click', jumpToLatestMention);
 
+    /* v20 — 내 앞 지시함 · 완료 안 된 지시 · '나' 고르기 · 받는 사람 */
+    var inboxBtn = $('#inboxBtn');
+    if (inboxBtn) inboxBtn.addEventListener('click', function () {
+      state.inboxOn = !state.inboxOn;
+      renderChat(); renderPulse();
+    });
+    var todoBtn = $('#todoBtn');
+    if (todoBtn) todoBtn.addEventListener('click', function () {
+      state.todoOn = !state.todoOn;
+      renderChat(); renderPulse();
+    });
+    var whoSel = $('#whoSel');
+    if (whoSel) whoSel.addEventListener('change', function () {
+      state.who = this.value;
+      state.whoSig = '';
+      try { localStorage.setItem(VIEWER_KEY, state.who); } catch (e) { /* 무시 */ }
+      renderWhoSelect(); renderChat(); renderPulse();
+    });
+    var toBtn = $('#toBtn');
+    if (toBtn) toBtn.addEventListener('click', function () {
+      state.toOpen = !state.toOpen;
+      renderToRow(); renderChatFilter();
+    });
+    var toRow = $('#toRow');
+    if (toRow) toRow.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-to]');
+      if (!b) return;
+      setSendTo(b.getAttribute('data-to'));
+    });
+
     var quick = ['@all 출근 보고 부탁합니다', '@all 오늘 현황 정리해서 보고', '잠시 10분 쉬어 갑시다', '@all 작업 우선순위 확인'];
     $('#quickRow').innerHTML = quick.map(function (q) {
       return '<button type="button" class="quick-chip">' + esc(q) + '</button>';
@@ -1716,6 +2082,16 @@
 
     /* 대화 → DB 저장 · 답글 · ACK 상태 */
     $('#chatList').addEventListener('click', function (e) {
+      var jr = e.target.closest('[data-jump-room]');
+      if (jr) {
+        setRoom(jr.getAttribute('data-jump-room'));
+        showView('meeting');
+        return;
+      }
+      var rt = e.target.closest('[data-retry]');
+      if (rt) { retrySend(rt.getAttribute('data-retry')); return; }
+      var lp = e.target.closest('[data-load-parent]');
+      if (lp) { loadParent(lp.getAttribute('data-load-parent')); return; }
       var open = e.target.closest('[data-ack-open]');
       if (open) {
         var oid = open.getAttribute('data-ack-open');
@@ -1816,9 +2192,13 @@
     state.calSelected = dateKey(new Date());
     state.budget = loadBudget();
     loadSavedIds();
+    try {
+      var viewer = localStorage.getItem(VIEWER_KEY);
+      if (viewer) state.who = viewer;
+    } catch (e) { /* 무시 */ }
     renderRoomMeta(); renderRoomPeople(); renderSubtabs(); renderChat(); renderAgents(); renderFloor();
     renderDashboard(); renderCalendar(); renderLimits(); renderArchive(); renderMemos();
-    renderBudget(); renderMentionChip(); renderReplyBar();
+    renderBudget(); renderMentionChip(); renderReplyBar(); renderPulse(); renderToRow();
     if (initFirebase()) { listen(); } else { toast('Firebase를 불러오지 못했습니다.'); }
 
     window.addEventListener('online', function () {
@@ -1831,7 +2211,7 @@
     setInterval(function () {
       if (state.view === 'agents') renderAgents();
       else if (state.view === 'map') renderFloor();
-      else if (state.view === 'meeting') renderRoomPeople();
+      else if (state.view === 'meeting') { renderRoomPeople(); renderPulse(); }
     }, 30000);
 
     /* 오래 안 보면 실시간 수신을 잠시 떼어 읽기를 아끼고, 돌아오면 새 글만 이어 받는다 */
@@ -1876,6 +2256,21 @@
         var a = null;
         state.agents.forEach(function (x) { if (x.id === id) a = x; });
         return a ? presenceOf(a) : null;
+      },
+      filter: function () {
+        return {
+          who: state.who,
+          inbox: state.inboxOn,
+          todo: state.todoOn,
+          sendTo: state.sendTo,
+          shown: chatMessages().length
+        };
+      },
+      pulse: function (roomId) { return roomPulse(roomId || state.room); },
+      targets: function (id) {
+        var m = null;
+        state.messages.forEach(function (x) { if (x.id === id) m = x; });
+        return m ? msgTargets(m) : null;
       }
     };
 
