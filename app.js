@@ -1134,7 +1134,7 @@
 
     /* 1) 수뇌 */
     html += '<section class="org-block org-lead">' +
-      '<div class="org-head"><h3>🧠 수뇌</h3><span class="org-note">공장 총괄 · 6명</span></div>' +
+      '<div class="org-head"><h3>🧠 수뇌</h3><span class="org-note">공장 총괄 · ' + ORG_LEADERS.length + '명</span></div>' +
       '<div class="org-grid">' +
       ORG_LEADERS.map(function (id) {
         var a = agentOf(id);

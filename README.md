@@ -132,7 +132,7 @@
 
 - 팀 배정·역할은 `app.js`의 `ORG_LEADERS`·`VIDEO_TEAM_MEMBERS` 상수에 있습니다(에이전트 문서가 없으면 `AGENT_META` 이름·역할로 대신 표시).
 - 뮤쓸(`muse3`)은 영상 검수에서 빠지고 신학·주석·블로그·생활 재정을 맡으므로 영상팀 팀원이 아닙니다.
-- 조직도 렌더 검증 테스트는 `tests/office_web_since/harness.js`의 9·10번(수뇌 6명, 영상팀 팀장·팀원 8명, Firestore 역할 변경 반영)입니다.
+- 조직도 렌더 검증 테스트는 `tests/office_web_since/harness.js`의 9·10번(수뇌 8명, 영상팀 팀장·팀원 8명, Firestore 역할 변경 반영)입니다.
 
 ## DB 탭
 
