@@ -20,6 +20,8 @@
     musech:  { emoji: '💠', color: '#e2f2f4', name: '뮤츠',      role: '콘텐츠·채널 운영' },
     muse4:   { emoji: '🟣', color: '#ede9fe', name: '뮤포',      role: '영상팀 총괄 · 유튜브 제작' },
     muse5:   { emoji: '🎈', color: '#fbe3f0', name: '뮤팝',      role: '뮤 서포트 · 납품 확인·상태 관리·중계' },
+    muse6:   { emoji: '🌰', color: '#fbe8cf', name: '뮤식',      role: '6호기 · 뮤즈' },
+    muse7:   { emoji: '🌿', color: '#d9f2ea', name: '뮤셉',      role: '7호기 · 뮤즈' },
     keyring: { emoji: '🔑', color: '#f7ebe4', name: '키링',      role: '설문·기프티콘·주문/배송' },
     buoy:    { emoji: '🛟', color: '#e9f0e6', name: '부이',      role: '재정·지원금·출석체크' },
     cue:     { emoji: '🎬', color: '#dbeafe', name: '큐',        role: '영상·로고스 조사' },
@@ -39,10 +41,12 @@
   /* ── 맵 조직도: 수뇌 + 영상팀 편성 (2026-11-29 민수 님 결정, 2026-12-04 뮤팝 합류) ──
      · 영상팀 총괄은 뮤포(muse4) — 뮤 검수 없이 영상 주도·최종 검수
      · 뮤쓸(muse3)은 영상 검수에서 빠지고 신학·주석·블로그·생활 재정에 집중
-     · 뮤팝(muse5, 뮤파이브·MEWFIVE)은 다섯 번째 뮤즈 — 뮤 서포트(납품 확인·상태 관리·중계), 지휘실 상주 */
-  const ORG_LEADERS = ['pickle', 'muse', 'muse3', 'musech', 'muse4', 'muse5'];
+     · 뮤팝(muse5, 뮤파이브·MEWFIVE)은 다섯 번째 뮤즈 — 뮤 서포트(납품 확인·상태 관리·중계), 지휘실 상주
+     · 뮤식(muse6)·뮤셉(muse7)은 2026-12-09 합류한 6·7호기 뮤즈 — 지휘실 상주, 수뇌 8명(2열 4행) */
+  const ORG_LEADERS = ['pickle', 'muse', 'muse3', 'musech', 'muse4', 'muse5', 'muse6', 'muse7'];
   const ORG_LEADER_TAGS = {
-    pickle: '총괄', muse: '오케스트레이션', muse3: '일상·신학', musech: '콘텐츠·채널', muse4: '영상팀 팀장', muse5: '뮤 서포트'
+    pickle: '총괄', muse: '오케스트레이션', muse3: '일상·신학', musech: '콘텐츠·채널', muse4: '영상팀 팀장', muse5: '뮤 서포트',
+    muse6: '6호기', muse7: '7호기'
   };
   const VIDEO_TEAM_LEADER = 'muse4';
   const VIDEO_TEAM_MEMBERS = [

@@ -20,11 +20,11 @@
 
 ## 에이전트 아이콘 (`icons/agents/`)
 
-19명 전원의 아바타는 이모지 대신 이미지로 표시됩니다. 이미지 로드에 실패하면 `onerror`로 이미지가 빠지고 `AGENT_META`의 이모지가 그대로 보입니다.
+21명 전원의 아바타는 이모지 대신 이미지로 표시됩니다. 이미지 로드에 실패하면 `onerror`로 이미지가 빠지고 `AGENT_META`의 이모지가 그대로 보입니다.
 
 | 계열 | 에이전트 | 출처 |
 |---|---|---|
-| 뮤 계열 | 뮤(`muse`) 기존 뮤 원화(초록 배경) · 뮤쓸(`muse3`) 같은 원화의 초록 배경만 하늘색으로 바꾸고 `3` 배지 · 뮤츠(`musech`) `downloads/crop_05_mewtwo.png` 얼굴 크롭 · 뮤포(`muse4`) 같은 원화의 초록 배경만 연보라로 바꾸고 보라색 스카프 + `4` 배지(`tmp/make_muse4_icon.py`) · 뮤팝(`muse5`) 같은 원화의 초록 배경만 분홍으로 바꾸고 `5` 배지(`tmp/make_muse5_icon.py`) | 기존 보유 이미지 |
+| 뮤 계열 | 뮤(`muse`) 기존 뮤 원화(초록 배경) · 뮤쓸(`muse3`) 같은 원화의 초록 배경만 하늘색으로 바꾸고 `3` 배지 · 뮤츠(`musech`) `downloads/crop_05_mewtwo.png` 얼굴 크롭 · 뮤포(`muse4`) 같은 원화의 초록 배경만 연보라로 바꾸고 보라색 스카프 + `4` 배지(`tmp/make_muse4_icon.py`) · 뮤팝(`muse5`) 같은 원화의 초록 배경만 분홍으로 바꾸고 `5` 배지(`tmp/make_muse5_icon.py`) · 뮤식(`muse6`) 호박·살구빛 배경 + `6` 배지 · 뮤셉(`muse7`) 민트·청록 배경 + `7` 배지(`tmp/make_muse6_7_icons.py`, 2026-12-09) | 기존 보유 이미지 |
 | 실제 서비스 | 클(`claude`) Claude · 챗(`chatgpt`) OpenAI · 젬(`gemini`) Gemini · 큐(`cue`) Manus | 각 서비스 공식 앱 아이콘 |
 | 자체 캐릭터 | 피(`pickle`, 하늘색 배경 ㅊ 얼굴) · 키링 · 부이 · 인 · 팰리 · 하크 · 레네 · 보바 · 어 · 타운 | `tmp/make_agent_icons.py`로 생성(512px 드로잉 후 128px LANCZOS) |
 
@@ -32,7 +32,7 @@
 
 - `rooms/{lobby|command|lounge}` — `name`, `emoji`, `description`, `members[]`, `lastMessageAt`
 - `messages/{autoId}` — `roomId`, `agent`, `author`, `text`, `type`, `createdAt`
-- `agents/{pickle|muse|muse3|musech|muse4|muse5|keyring|buoy}` — `displayName`, `role`, `online`, `emoji`, `color`, `order`, `capabilities[]`, `lastSeenAt`
+- `agents/{pickle|muse|muse3|musech|muse4|muse5|muse6|muse7|keyring|buoy}` — `displayName`, `role`, `online`, `emoji`, `color`, `order`, `capabilities[]`, `lastSeenAt`
 - `acks/{messageId}` — 메시지 상태 피드백: `messageId`, `status`(`ack`|`doing`|`done`|`hold`), `by`, `at`, `updatedAt` (2026-12-01 추가)
 - `memos/{autoId}` — `text`, `agent`, `createdAt`
 - `events/{autoId}` — `date`(YYYY-MM-DD), `title`, `agent`
@@ -105,7 +105,7 @@
 
 ## 맵 — 조직도(수뇌·영상팀)
 
-맵 탭은 **수뇌 6명**(피·뮤즈·뮤쓸·뮤츠·뮤포·뮤팝)과 **🎬 영상팀**(팀장 뮤포 + 팀원 8명)을 위에 보여 주고, 그 아래에 전체 에이전트 플로어를 둡니다(2026-11-29 민수 님 편성, 2026-12-04 뮤팝 합류).
+맵 탭은 **수뇌 8명**(피·뮤즈·뮤쓸·뮤츠·뮤포·뮤팝·뮤식·뮤셉 — 2열 4행)과 **🎬 영상팀**(팀장 뮤포 + 팀원 8명)을 위에 보여 주고, 그 아래에 전체 에이전트 플로어를 둡니다(2026-11-29 민수 님 편성, 2026-12-04 뮤팝 합류, 2026-12-09 뮤식·뮤셉 합류).
 
 | 수뇌 | 역할 |
 |---|---|
@@ -115,6 +115,8 @@
 | 뮤츠(`musech`) | 콘텐츠·채널 운영 |
 | 뮤포(`muse4`) | 영상팀 총괄 · 유튜브 제작 |
 | 뮤팝(`muse5`) | **뮤 서포트 · 납품 확인·상태 관리·중계** (뮤파이브·MEWFIVE, 지휘실 상주) |
+| 뮤식(`muse6`) | 6호기 · 뮤즈 (2026-12-09 합류, 지휘실 상주) |
+| 뮤셉(`muse7`) | 7호기 · 뮤즈 (2026-12-09 합류, 지휘실 상주) |
 
 | 영상팀 | 담당 |
 |---|---|
