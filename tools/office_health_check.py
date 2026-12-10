@@ -51,7 +51,7 @@ def check_local_versions() -> None:
     # 앱이 쓰는 Firestore 컬렉션과 README 스키마가 어긋나지 않는지(대표 컬렉션만)
     used = set(re.findall(r"collection\('([a-z_]+)'\)", app))
     add("앱이 쓰는 컬렉션을 읽었다", bool(used), ", ".join(sorted(used)))
-    for col in ("acks", "messages", "agents"):
+    for col in ("acks", "messages", "agents", "reads", "reactions"):
         add(f"컬렉션 {col} 사용 확인", col in used)
     add("위험한 seed 재실행 안내가 README에 있다", "seed_firestore.py" in read(ROOT / "README.md"))
 

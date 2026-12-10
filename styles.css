@@ -897,3 +897,112 @@ body.dim .msg.is-failed .msg-bubble{background:#33241d;border-color:#6b4535}
   font-family:var(--font);font-size:11px;font-weight:800;line-height:1.5;
 }
 .msg.is-me .rq-load{border-color:rgba(255,255,255,.45);color:rgba(255,255,255,.85)}
+
+/* ── v21: 소통구조 개선 — 재직 배지·@멘션 팝업·읽음/반응/확인 답·미답 경고 ── */
+
+/* 상단 바: 내 재직 상태 배지(누르면 전환) */
+.presence-badge{
+  display:inline-flex;align-items:center;gap:4px;
+  border:1px solid var(--line-strong);background:var(--card-2);color:var(--ink-2);
+  border-radius:999px;padding:1px 8px 1px 7px;margin-left:4px;
+  font-family:var(--font);font-size:11px;font-weight:800;line-height:1.7;cursor:pointer;
+}
+.presence-badge b{font-weight:800;color:var(--ink)}
+.presence-badge .pd-dot{width:7px;height:7px;border-radius:50%;background:#b9cbb6}
+.presence-badge .pd-dot.active{background:var(--green);box-shadow:0 0 0 3px rgba(63,154,99,.18)}
+.presence-badge .pd-dot.idle{background:#dda94f;box-shadow:0 0 0 3px rgba(221,169,79,.18)}
+.presence-badge .pd-dot.stale{background:#c6c9c4}
+.presence-badge.is-active{border-color:#bfe0c7;background:#eaf6ec;color:#2f6b4a}
+.presence-badge.is-idle{border-color:#f0dfae;background:#fdf7e6;color:#8a6214}
+.presence-badge.is-stale{color:var(--ink-3)}
+body.dim .presence-badge{background:#2b3d32;border-color:#405844;color:#c2d6c7}
+body.dim .presence-badge b{color:var(--ink)}
+body.dim .presence-badge.is-active{background:#243b2e;border-color:#3d6b4d;color:#a9d9ba}
+body.dim .presence-badge.is-idle{background:#3a3323;border-color:#6b5a34;color:#e8c98a}
+
+/* 멤버 칩의 재직 배지 — 점만으로는 작아서 글자를 함께 붙인다 */
+.person .pd-tag{font-style:normal;font-size:9.5px;font-weight:800;color:var(--ink-3);margin-left:1px}
+.person .pd-tag.active{color:#2f6b4a}
+.person .pd-tag.idle{color:#8a6214}
+.person .pd-tag.stale{color:#8d938c}
+
+/* 상단 웹 알림 토글 */
+.notify-btn.is-on{background:#eaf6ec;border-color:#bfe0c7;color:#2f6b4a}
+body.dim .notify-btn.is-on{background:#243b2e;border-color:#3d6b4d;color:#a9d9ba}
+
+/* @멘션 자동완성 팝업 */
+.mention-pop{
+  position:absolute;left:14px;right:14px;bottom:76px;z-index:40;
+  max-height:44vh;overflow-y:auto;
+  background:var(--card);border:1px solid var(--line-strong);border-radius:16px;
+  box-shadow:0 14px 34px rgba(31,64,44,.18);padding:5px;
+  display:flex;flex-direction:column;gap:2px;
+}
+#view-meeting{position:relative}
+.mp-item{
+  display:flex;align-items:center;gap:8px;width:100%;text-align:left;
+  border:0;background:transparent;border-radius:11px;padding:7px 9px;cursor:pointer;
+  font-family:var(--font);color:var(--ink);
+}
+.mp-item.is-sel,.mp-item:active{background:var(--mint)}
+.mp-em{flex:0 0 24px;width:24px;height:24px;display:grid;place-items:center;font-size:15px;background:var(--card-2);border-radius:8px}
+.mp-body{display:flex;align-items:center;gap:5px;min-width:0;flex-wrap:wrap}
+.mp-body b{font-size:13px;font-weight:800}
+.mp-body em{font-style:normal;font-size:9.5px;font-weight:800;color:#5b3fa8;background:#e6dcfb;border-radius:6px;padding:1px 5px}
+.mp-role{font-size:11px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp-empty{padding:12px;text-align:center;font-size:12.5px;color:var(--ink-3)}
+
+/* 고른 멘션 칩 */
+.mention-picks{
+  display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding:0 16px 8px;
+}
+.mpl-label{font-size:10.5px;font-weight:800;color:var(--ink-3)}
+.mention-pick{
+  border:1px solid #bfe0c7;background:#eaf6ec;color:#2f6b4a;
+  border-radius:999px;padding:2px 8px;cursor:pointer;
+  font-family:var(--font);font-size:11px;font-weight:800;line-height:1.6;
+}
+body.dim .mention-pick{background:#243b2e;border-color:#3d6b4d;color:#a9d9ba}
+
+/* 읽음 표시 — 지시/공지 글 아래 한 줄 */
+.read-line{margin-top:5px;font-size:11px;font-weight:700;color:var(--ink-3)}
+.read-line .rl-wait{color:#a3651f}
+.read-line .rl-done{color:#2f6b4a}
+.msg.is-me .read-line{color:rgba(47,107,74,.75)}
+
+/* 이모지 반응 — 👍 · ❤️ · 👀 */
+.reacts{display:flex;gap:5px;align-items:center;margin-top:5px}
+.react-chip{
+  border:1px solid var(--line);background:var(--card-2);color:var(--ink-2);
+  border-radius:999px;padding:1px 8px;cursor:pointer;
+  font-family:var(--font);font-size:12px;line-height:1.7;
+}
+.react-chip b{font-size:10.5px;font-weight:800;margin-left:1px}
+.react-chip.is-on{border-color:#bfe0c7;background:#eaf6ec;color:#2f6b4a;box-shadow:inset 0 0 0 1px rgba(63,154,99,.18)}
+.react-chip:active{transform:scale(.96)}
+body.dim .react-chip{background:#2b3d32;border-color:#405844;color:#c2d6c7}
+body.dim .react-chip.is-on{background:#243b2e;border-color:#3d6b4d;color:#a9d9ba}
+
+/* 3분+ 미답 빨간 배지 */
+.late-badge{
+  font-size:10px;font-weight:800;color:#fff;background:#c4543a;
+  border-radius:999px;padding:1px 7px;line-height:1.7;
+  box-shadow:0 0 0 3px rgba(196,84,58,.12);
+}
+.msg.is-me .late-badge{background:#9c3d27}
+
+/* 확인 답 단추와 이해·마감 표시 */
+.ack-yes{
+  border:1px solid #bfe0c7;background:#eaf6ec;color:#2f6b4a;
+  border-radius:999px;padding:2px 9px;cursor:pointer;
+  font-family:var(--font);font-size:11px;font-weight:800;line-height:1.6;
+}
+.ack-yes:active{transform:scale(.97)}
+body.dim .ack-yes{background:#243b2e;border-color:#3d6b4d;color:#a9d9ba}
+.ack-sum{
+  flex-basis:100%;font-size:10.5px;font-weight:700;color:var(--ink-3);
+  line-height:1.5;overflow-wrap:anywhere;
+}
+
+/* 소통 줄의 미답 경고 */
+.pulse .pl-late{color:#c4543a;font-weight:800}
