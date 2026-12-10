@@ -264,6 +264,20 @@
   /* '지시' = 누군가에게 지정됐거나(to/assignee) ACK가 달린 글. 잡담 전체를 지시로 세지 않는다. */
   function isInstruction(m) { return hasTarget(m) || !!(m && state.acks[m.id]); }
   function agentDisplay(id) { return id === 'boss' ? '대장님' : (agentOf(id).displayName || id); }
+  /* v21-1: 이 화면의 '나' = 실제 글 작성자. 선택값이 비어 있으면 대장님(boss)으로 본다.
+     전송·로컬 에코·재전송·답글·확인 답·반응·읽음·재직 표시가 모두 이 한 값을 쓴다.
+     (v21까지는 쓰기 경로에 'boss'가 박혀 있어 '나'를 뮤셉으로 골라도 대장님으로 올라갔다) */
+  function myId() { return state.who || 'boss'; }
+  function myAuthor() { return agentDisplay(myId()); }
+  /* 입력창 안내 — 지금 글이 누구 이름으로 올라가는지 늘 보이게 */
+  function composerHint() {
+    if (state.sendTo) return agentDisplay(state.sendTo) + '에게 지시를 한 줄로 (@all = 전원)';
+    return '작성자 ' + myAuthor() + ' · 한 줄 지시 (@로 여러 명 부르기)';
+  }
+  function updateComposerHint() {
+    var i = $('#msgInput');
+    if (i && !i.value) i.placeholder = composerHint();
+  }
 
   /* 본문이 그 에이전트를 @이름으로 불렀는지 — 더 긴 이름의 앞부분(@뮤 ↔ @뮤즈)은 제외 */
   function mentionOf(text, id) {
@@ -280,6 +294,12 @@
     var t = msgTargets(m);
     if (t.indexOf(id) >= 0 || t.indexOf('all') >= 0 || t.indexOf('전원') >= 0) return true;
     return mentionOf(m.text, id);
+  }
+  /* 이 글이 지금 '나'를 부르는가 — 멘션 배지·브라우저 알림 판단용.
+     지금 고른 '나'(이름·받는 사람)나 전원 호출, 그리고 화면 뒤의 민수 님(@대장님·@민수)을 부르는 글. */
+  function callsMe(m) {
+    if (!m) return false;
+    return addressedTo(m, myId()) || mentionsBoss(m.text);
   }
 
   /* 지시 받은 사람 표시 — '→ 뮤포 · 키링' */
@@ -337,7 +357,7 @@
   }
 
   function reactionCount(mid, key) { return Object.keys((state.reactions[mid] || {})[key] || {}).length; }
-  function iReacted(mid, key) { return !!((state.reactions[mid] || {})[key] || {})[state.who]; }
+  function iReacted(mid, key) { return !!((state.reactions[mid] || {})[key] || {})[myId()]; }
   function reactionsRowHTML(m) {
     if (!m || m.pending) return '';
     return '<div class="reacts">' + REACTIONS.map(function (r) {
@@ -454,7 +474,7 @@
   function renderPresence() {
     var btn = $('#presenceBtn'), name = $('#presenceName'), dot = $('#presenceDot'), lab = $('#presenceLabel');
     if (!btn) return;
-    var a = agentOf(state.who);
+    var a = agentOf(myId());
     var p = presenceOf(a);
     if (state.myStatus) {
       PRESENCE_CHOICES.forEach(function (c) {
@@ -462,7 +482,7 @@
         p = { state: c.id === 'away' ? 'idle' : c.id === 'offline' ? 'stale' : 'active', label: c.label, short: c.short, status: c.id };
       });
     }
-    if (name) name.textContent = agentDisplay(state.who);
+    if (name) name.textContent = myAuthor();
     if (lab) lab.textContent = p.label;
     if (dot) dot.className = 'pd-dot ' + p.state;
     btn.className = 'presence-badge is-' + p.state;
@@ -476,7 +496,8 @@
     state.myStatus = st;
     try { localStorage.setItem(PRESENCE_KEY, st); } catch (e) { /* 무시 */ }
     renderPresence();
-    db.collection('agents').doc(state.who).set({
+    if (myId() === 'boss') { toast('내 상태: ' + ch.label); return; }   // 대장님은 에이전트 재직 기록을 만들지 않는다
+    db.collection('agents').doc(myId()).set({
       status: st,
       online: st === 'working' || st === 'online',
       lastSeenAt: firebase.firestore.FieldValue.serverTimestamp(),
@@ -491,22 +512,23 @@
     });
   }
   function openPresenceModal() {
-    var a = agentOf(state.who);
+    var a = agentOf(myId());
     var p = presenceOf(a);
     openModal('내 상태', [
       {
-        name: 'status', type: 'select', label: agentDisplay(state.who) + ' 님의 재직 상태', value: p.status || 'working',
+        name: 'status', type: 'select', label: myAuthor() + ' 님의 재직 상태', value: p.status || 'working',
         options: PRESENCE_CHOICES.map(function (c) { return { value: c.id, label: c.label }; })
       }
     ], function (v) { setMyPresence(v.status); return true; });
   }
   function touchPresence() {
     if (!db) return;
+    if (myId() === 'boss') return;   // 대장님은 재직 기록(agents 문서)을 만들지 않는다
     var last = 0;
     try { last = Number(localStorage.getItem(HEARTBEAT_KEY) || 0); } catch (e) { /* 무시 */ }
     if (Date.now() - last < HEARTBEAT_MS) return;
     try { localStorage.setItem(HEARTBEAT_KEY, String(Date.now())); } catch (e) { /* 무시 */ }
-    db.collection('agents').doc(state.who).set({
+    db.collection('agents').doc(myId()).set({
       lastSeenAt: firebase.firestore.FieldValue.serverTimestamp(),
       online: true
     }, { merge: true }).then(function () { bumpBudget('write', 1); }).catch(function () { /* 무시 */ });
@@ -554,11 +576,11 @@
     var now = Date.now();
     if (typeof state.lastNotifyAt === 'number' && now - state.lastNotifyAt < 3000) return;
     var fresh = (list || []).filter(function (m) {
-      return m && !m.pending && m.agent !== 'boss' && m.createdAt && now - m.createdAt.getTime() < 120000;
+      return m && !m.pending && m.agent !== myId() && m.createdAt && now - m.createdAt.getTime() < 120000;
     });
     if (!fresh.length) return;
     var m = fresh[fresh.length - 1];
-    var mine = mentionOf(m.text, state.who) || msgTargets(m).indexOf(state.who) >= 0 || mentionsBoss(m.text);
+    var mine = callsMe(m);
     state.lastNotifyAt = now;
     try {
       var n = new N('뮤즈 공장 · ' + agentDisplay(m.agent) + (mine ? ' (나를 부름)' : ' · ' + roomInfo(m.roomId).name), {
@@ -595,20 +617,20 @@
     var list = state.messages.filter(function (m) {
       if (!m || m.pending || !m.createdAt) return false;
       if (m.roomId !== roomId) return false;
-      if (m.agent === state.who || m.agent === 'boss') return false;
+      if (m.agent === myId()) return false;        // 내가 쓴 글에는 도장을 찍지 않는다(대장님 글도 '나'가 다르면 읽음 대상)
       if (!hasTarget(m)) return false;
       if (now - m.createdAt.getTime() > 7 * 86400000) return false;
-      var k = m.id + '|' + state.who;
+      var k = m.id + '|' + myId();
       if (state.readStamped[k]) return false;
-      if (readersOf(m.id).indexOf(state.who) >= 0) { state.readStamped[k] = 1; return false; }
+      if (readersOf(m.id).indexOf(myId()) >= 0) { state.readStamped[k] = 1; return false; }
       return true;
     }).slice(-12);
     if (!list.length) return;
     list.forEach(function (m) {
-      state.readStamped[m.id + '|' + state.who] = 1;
-      db.collection('reads').doc(m.id + '__' + state.who).set({
+      state.readStamped[m.id + '|' + myId()] = 1;
+      db.collection('reads').doc(m.id + '__' + myId()).set({
         messageId: m.id,
-        by: state.who,
+        by: myId(),
         roomId: m.roomId,
         at: firebase.firestore.FieldValue.serverTimestamp(),
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -628,7 +650,7 @@
     var r = null;
     REACTIONS.forEach(function (x) { if (x.key === key) r = x; });
     if (!r) return;
-    var by = state.who;
+    var by = myId();
     var ref = db.collection('reactions').doc(msgId + '__' + key + '__' + by);
     if (iReacted(msgId, key)) {
       ref.delete().then(function () { toast(r.emoji + ' 반응을 뺐습니다.'); })
@@ -659,7 +681,7 @@
       var summary = String(v.summary || '').trim();
       if (!summary) { toast('이해한 내용을 한 줄 적어 주세요.'); return false; }
       var deadline = String(v.deadline || '').trim();
-      var by = state.who;
+      var by = myId();
       var ts = firebase.firestore.FieldValue.serverTimestamp();
       db.collection('acks').doc(msgId).set({
         messageId: msgId, status: 'ack', by: by,
@@ -1139,7 +1161,7 @@
       if (!map[m.id]) added++;
       map[m.id] = m;
       if (!msgSince || m.createdAt > msgSince) msgSince = m.createdAt;
-      if (m.agent === 'boss') dropEchoOf(m, map);
+      dropEchoOf(m, map);   // 같은 작성자의 '보내는 중' 말풍선만 진짜 글로 교체한다
     });
     state.messages = Object.keys(map).map(function (k) { return map[k]; }).sort(byCreatedAt);
     if (state.messages.length > 800) state.messages = state.messages.slice(-800);
@@ -1159,7 +1181,7 @@
       var seen = toDate(state.roomSeen[m.roomId]);
       if (seen && m.createdAt <= seen) return;
       u[m.roomId] = (u[m.roomId] || 0) + 1;
-      if (m.agent !== 'boss' && mentionsBoss(m.text)) {
+      if (m.agent !== myId() && callsMe(m)) {
         mentions++;
         mr[m.roomId] = (mr[m.roomId] || 0) + 1;
       }
@@ -1354,14 +1376,14 @@
   var echoSeq = 0;
   function addEcho(payload) {
     var echo = {
-      id: 'local-' + (++echoSeq), roomId: payload.roomId, agent: 'boss', author: '대장님',
+      id: 'local-' + (++echoSeq), roomId: payload.roomId, agent: myId(), author: myAuthor(),
       text: payload.text, type: 'text', createdAt: new Date(),
       replyTo: payload.replyTo || '', replyText: payload.replyText || '', replyWho: payload.replyWho || '',
       to: payload.to || '',
       mentions: payload.mentions || [],
       pending: true,
       out: {
-        roomId: payload.roomId, text: payload.text,
+        roomId: payload.roomId, text: payload.text, agent: myId(), author: myAuthor(),
         replyTo: payload.replyTo || '', replyText: payload.replyText || '', replyWho: payload.replyWho || '',
         to: payload.to || '', mentions: payload.mentions || []
       }
@@ -1388,6 +1410,7 @@
     Object.keys(map).forEach(function (k) {
       var m = map[k];
       if (!m || !m.pending || m.roomId !== real.roomId || m.text !== real.text) return;
+      if (m.agent !== real.agent) return;   // 작성자가 다르면 다른 사람 글 — 지우지 않는다
       if (m.createdAt && real.createdAt && Math.abs(real.createdAt.getTime() - m.createdAt.getTime()) > 120000) return;
       delete map[k];
     });
@@ -1666,8 +1689,8 @@
     state.messages.forEach(function (m) { byId[m.id] = m; });
     var html = msgs.slice(-120).map(function (m) {
       var a = agentOf(m.agent);
-      var isMe = m.agent === 'boss';
-      var name = isMe ? '대장님' : (a.displayName || m.author);
+      var isMe = m.agent === myId();
+      var name = isMe ? myAuthor() : (a.displayName || m.author);
       var isSaved = isSavedMsg(m.id);
       var to = toLabel(m);
       var timeLabel = m.failed ? '⚠ 전송 실패' : m.confirm ? '⚠ 전송 확인 필요' : m.pending ? '보내는 중…' : fmtTime(m.createdAt);
@@ -1705,7 +1728,7 @@
   /* 화면에 보여 줄 글 — 방 전체 또는 (내 앞 지시) × (완료 안 됨) 조합.
      모두 이미 받아 둔 메시지·acks 상태로만 거른다(추가 읽기 0). */
   function chatMessages() {
-    var who = state.who;
+    var who = myId();
     return state.messages.filter(function (m) {
       if (state.inboxOn) {
         if (m.pending) return false;                     // 보내는 중인 내 글은 지시함에 넣지 않는다
@@ -1721,8 +1744,8 @@
 
   function chatEmptyHTML() {
     if (state.inboxOn) {
-      return '<div class="chat-empty"><strong>' + esc(agentDisplay(state.who)) + ' 앞 지시가 없습니다</strong>' +
-        '받는 사람을 지정해 보내거나, 본문에 @' + esc(agentDisplay(state.who)) + ' 을 넣어 부르면 여기에 모입니다.<br>' +
+      return '<div class="chat-empty"><strong>' + esc(myAuthor()) + ' 앞 지시가 없습니다</strong>' +
+        '받는 사람을 지정해 보내거나, 본문에 @' + esc(myAuthor()) + ' 을 넣어 부르면 여기에 모입니다.<br>' +
         (state.todoOn ? '완료 안 된 지시만 보고 있습니다.' : '모든 방의 글을 함께 봅니다.') + '</div>';
     }
     if (state.todoOn) {
@@ -1735,7 +1758,7 @@
   function renderChatFilter() {
     var inboxBtn = $('#inboxBtn'), todoBtn = $('#todoBtn');
     if (!inboxBtn || !todoBtn) return;
-    var who = state.who;
+    var who = myId();
     var inboxN = 0, todoN = 0;
     state.messages.forEach(function (m) {
       if (m.pending) return;
@@ -1768,17 +1791,23 @@
   function renderWhoSelect() {
     var sel = $('#whoSel');
     if (!sel) return;
-    var list = state.agents.filter(function (a) { return a.id !== 'boss'; });
-    if (!list.length) {
-      list = Object.keys(AGENT_META).filter(function (k) { return k !== 'boss'; }).map(function (k) { return { id: k, displayName: AGENT_META[k].name }; });
-    }
+    /* v21-1: '나' 목록 맨 앞에 대장님(boss)을 둔다 — 민수 님이 직접 쓸 때와
+       뮤즈 자리에서 확인할 때를 같은 드롭다운으로 고를 수 있게. */
+    var list = [{ id: 'boss', displayName: agentDisplay('boss') }];
+    state.agents.forEach(function (a) { if (a && a.id && a.id !== 'boss') list.push({ id: a.id, displayName: a.displayName || a.id }); });
+    Object.keys(AGENT_META).forEach(function (k) {
+      if (k === 'boss') return;
+      if (list.some(function (x) { return x.id === k; })) return;
+      list.push({ id: k, displayName: AGENT_META[k].name || k });   // 아직 agents 문서가 없는 역할(새 뮤즈)도 고를 수 있게
+    });
     var sig = list.map(function (a) { return a.id; }).join(',') + '|' + state.who;
     if (sig === state.whoSig) return;
     state.whoSig = sig;
-    if (!list.some(function (a) { return a.id === state.who; })) state.who = list.length ? list[0].id : 'pickle';
+    if (!list.some(function (a) { return a.id === state.who; })) state.who = list.length ? list[0].id : 'boss';
     sel.innerHTML = list.map(function (a) {
       return '<option value="' + esc(a.id) + '"' + (a.id === state.who ? ' selected' : '') + '>' + esc(a.displayName) + '</option>';
     }).join('');
+    updateComposerHint();
   }
 
   /* 받는 사람 고르기 — 단추를 누르면 펼칩니다 */
@@ -1802,12 +1831,8 @@
     renderToRow();
     renderChatFilter();
     var input = $('#msgInput');
-    if (input) {
-      input.placeholder = state.sendTo
-        ? agentDisplay(state.sendTo) + '에게 지시를 한 줄로 (@all = 전원)'
-        : '대장님, 지시를 한 줄로 (@all = 전원)';
-      input.focus();
-    }
+    updateComposerHint();
+    if (input) input.focus();
   }
 
   /* 답글 연결 표시 — 원문을 말풍선 안에 인용해 보여 준다.
@@ -1816,7 +1841,7 @@
   function replyQuoteHTML(m, byId) {
     if (!m.replyTo) return '';
     var p = byId[m.replyTo] || null;
-    var who = p ? (p.agent === 'boss' ? '대장님' : agentOf(p.agent).displayName) : (m.replyWho || '이전 글');
+    var who = p ? agentDisplay(p.agent) : (m.replyWho || '이전 글');
     var txt = p ? String(p.text || '') : String(m.replyText || '');
     if (!txt) {
       /* 예전에 달린 답글·다른 기기에서 달린 답글에는 원문 스냅샷이 없다.
@@ -1851,7 +1876,7 @@
     if (ac && ac.status) {
       var st = null;
       ACK_STATUS.forEach(function (x) { if (x.id === ac.status) st = x; });
-      var who = ac.by ? (ac.by === 'boss' ? '대장님' : agentOf(ac.by).displayName) : '';
+      var who = ac.by ? agentDisplay(ac.by) : '';
       html += '<span class="ack-state ack-' + esc(ac.status) + '" title="' + esc(who + (ac.at ? ' · ' + fmtAgo(ac.at) : '')) + '">' +
         (st ? st.emoji : '•') + ' ' + esc(st ? st.label : ac.status) + (who ? ' · ' + esc(who) : '') + '</span>' +
         '<button class="ack-more" type="button" data-ack-open="' + esc(m.id) + '">' + (open ? '닫기' : '변경') + '</button>';
@@ -2017,7 +2042,7 @@
     var recent = state.messages.slice(-6).reverse();
     $('#activityList').innerHTML = recent.length ? recent.map(function (m) {
       var a = agentOf(m.agent);
-      var who = m.agent === 'boss' ? '대장님' : (a.displayName || m.author);
+      var who = agentDisplay(m.agent) || m.author;
       return '<div class="act"><span class="act-av" style="background:' + esc(a.color) + '">' + a.emoji + avatarImg(a) + '</span><div style="min-width:0"><div class="act-who">' + esc(who) + '</div>' +
         '<div class="act-text">' + esc(m.text.slice(0, 60)) + (m.text.length > 60 ? '…' : '') + '</div></div>' +
         '<span class="act-time">' + fmtTime(m.createdAt) + '</span></div>';
@@ -2116,7 +2141,7 @@
     if (tokens.length) {
       state.messages.forEach(function (m) {
         var a = agentOf(m.agent);
-        var who = m.agent === 'boss' ? '대장님' : (a.displayName || m.author);
+        var who = agentDisplay(m.agent) || m.author;
         if (!hit(m.text + ' ' + who)) return;
         rows.push({ kind: 'msg', ts: m.createdAt ? m.createdAt.getTime() : 0, m: m, who: who });
       });
@@ -2189,7 +2214,7 @@
       tags: o.tags || [],
       source: o.source || 'manual',
       room: o.room || '',
-      author: o.author || '대장님',
+      author: o.author || myAuthor(),
       messageId: o.messageId || '',
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
     }).then(function (ref) {
@@ -2316,8 +2341,8 @@
   function buildPayload(text) {
     var payload = {
       roomId: state.room,
-      agent: 'boss',
-      author: '대장님',
+      agent: myId(),
+      author: myAuthor(),
       text: text,
       type: 'text',
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -2356,11 +2381,11 @@
   function retrySend(echoId) {
     var e = findMsg(echoId);
     if (!e || !db) return;
-    var out = e.out || { roomId: e.roomId, text: e.text };
+    var out = e.out || { roomId: e.roomId, text: e.text, agent: e.agent, author: e.author };
     var payload = {
       roomId: out.roomId,
-      agent: 'boss',
-      author: '대장님',
+      agent: out.agent || e.agent || myId(),       // 실패한 말풍선을 쓸 때의 작성자를 그대로 유지
+      author: out.author || agentDisplay(out.agent || e.agent || myId()),
       text: out.text,
       type: 'text',
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -2387,7 +2412,7 @@
     var patch = {
       messageId: msgId,
       status: status,
-      by: 'boss',
+      by: myId(),
       at: firebase.firestore.FieldValue.serverTimestamp(),
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     };
@@ -2424,7 +2449,7 @@
     state.replyTo = {
       id: m.id,
       text: m.text,
-      who: m.agent === 'boss' ? '대장님' : agentOf(m.agent).displayName,
+      who: agentDisplay(m.agent),
       roomId: m.roomId
     };
     renderReplyBar();
@@ -2512,7 +2537,7 @@
       state.who = this.value;
       state.whoSig = '';
       try { localStorage.setItem(VIEWER_KEY, state.who); } catch (e) { /* 무시 */ }
-      renderWhoSelect(); renderChat(); renderPulse();
+      renderWhoSelect(); renderChat(); renderPulse(); renderChatFilter(); updateComposerHint();
     });
     var toBtn = $('#toBtn');
     if (toBtn) toBtn.addEventListener('click', function () {
@@ -2699,7 +2724,7 @@
       var input = $('#memoInput');
       var text = input.value.trim();
       if (!text || !db) return;
-      db.collection('memos').add({ text: text, agent: 'boss', createdAt: firebase.firestore.FieldValue.serverTimestamp() })
+      db.collection('memos').add({ text: text, agent: myId(), createdAt: firebase.firestore.FieldValue.serverTimestamp() })
         .then(function () { input.value = ''; toast('메모를 저장했습니다.'); })
         .catch(function () { toast('저장 실패'); });
     });
@@ -2737,7 +2762,7 @@
     renderRoomMeta(); renderRoomPeople(); renderSubtabs(); renderChat(); renderAgents(); renderFloor();
     renderDashboard(); renderCalendar(); renderLimits(); renderArchive(); renderMemos();
     renderBudget(); renderMentionChip(); renderReplyBar(); renderPulse(); renderToRow();
-    renderPresence(); renderMentionPicks();
+    renderPresence(); renderMentionPicks(); updateComposerHint();
     if (initFirebase()) { listen(); touchPresence(); } else { toast('Firebase를 불러오지 못했습니다.'); }
 
     window.addEventListener('online', function () {

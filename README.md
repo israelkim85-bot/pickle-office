@@ -139,6 +139,18 @@
 - 신규 리스너 2개(`reads`·`reactions`)만, 각각 `updatedAt` 내림차순 limit 120입니다. 처음 120건씩 + 바뀌는 문서만 읽습니다.
 - 읽음 도장은 지시 글에만, 기기당 한 번, 최대 12건이라 채팅 잡담에는 쓰기가 생기지 않습니다.
 
+## 작성자 선택 수정 (2026-12-10 · v21-1)
+
+증상: `나` 드롭다운에서 **뮤셉(muse7)** 을 고르고 지휘실에 올린 글 2건이 모두 **대장님(boss)** 으로 저장·표시됐습니다.
+원인: 쓰기 경로 세 곳(`buildPayload`, 로컬 에코 `addEcho`, `retrySend`)에 `agent:'boss'`·`author:'대장님'`이 박혀 있었고, 화면도 `agent === 'boss'`를 "내 글"로 판단했습니다.
+
+- 이제 `나` 선택값(`state.who`, 없으면 `boss`)이 **그대로** `agent`·`author`가 됩니다: 전송·로컬 에코·재전송·답글·확인 답(ACK)·이모지 반응·읽음 도장·메모가 같은 값을 씁니다. 실패한 말풍선의 `다시 보내기`는 **그때의 작성자**를 유지합니다(도중에 `나`를 바꿔도 섞이지 않음).
+- `나` 목록 맨 앞에 **대장님(boss)** 을 넣고, 아직 `agents` 문서가 없는 역할(새 뮤즈)도 `AGENT_META`로 채워 고를 수 있게 했습니다.
+- 오른쪽 정렬("내 글")·지시함·멘션 배지도 지금 고른 `나` 기준입니다. 단, 화면 뒤의 민수 님을 부르는 `@대장님`·`@민수`·`@all`은 누구로 보고 있어도 "나를 부름"으로 잡습니다.
+- 입력창 안내가 `작성자 뮤셉 · 한 줄 지시 …`처럼 **지금 누구 명의로 올라가는지** 늘 보여 줍니다.
+- 대장님 명의로 볼 때는 `agents/boss` 재직 문서를 만들지 않습니다(에이전트 목록을 오염시키지 않음).
+- 기존에 대장님으로 저장된 글 2건은 **고치지 않았습니다**(기록 보존). 필요하면 그 두 문서만 `agent:'muse7'`, `author:'뮤셉'`으로 바로잡을 수 있습니다.
+
 ## 안전·검증
 
 - 한 줄 최대 500자, 연속 전송 1.5초 쿨다운(거부되면 입력 내용은 남습니다).
@@ -155,9 +167,9 @@
 ## 검증
 
 - `cd tests/office_web_since && node harness.js` — **57/57 PASS** (기존 since·배지·조직도 동작)
-- `cd tests/office_web_realtime && node harness.js` — **121/121 PASS** (ACK·답글·멘션·신선도·안전·계측 + v20 + v21 멘션 팝업·읽음·확인 답·반응·재직 상태·웹 알림 39건)
+- `cd tests/office_web_realtime && node harness.js` — **139/139 PASS** (ACK·답글·멘션·신선도·안전·계측 + v20 + v21 39건 + v21-1 작성자 선택 16건)
 - `node --check app.js sw.js` — 통과
-- `python3 office_web/tools/office_health_check.py --offline` — 10/10 PASS
+- `python3 office_web/tools/office_health_check.py --offline` — 12/12 PASS
 - jsdom 구동: `NODE_PATH=/workspace/tmp/office_test/node_modules`, node는 `/workspace/tools/node/bin`
 
 ## 자가 점검
