@@ -54,7 +54,7 @@ ROOMS = {
         "name": s("대회의실"),
         "emoji": s("🏛️"),
         "description": s("공모전 · 프로젝트"),
-        "members": arr(["pickle", "muse", "muse3", "musech", "muse4", "muse5", "muse6", "muse7", "keyring", "buoy"]),
+        "members": arr(["pickle", "muse", "muse3", "musech", "muse4", "keyring", "buoy", "cue", "claude", "chatgpt", "gemini", "instinct", "pally", "rene", "boba", "aside", "town", "muse5", "muse6", "muse7", "click"]),
         "isPrivate": b(False),
         "createdAt": ts(),
         "createdBy": s("pickle"),
@@ -64,7 +64,8 @@ ROOMS = {
         "name": s("지휘실"),
         "emoji": s("🩵"),
         "description": s("실무 지휘 · 즉시 실행"),
-        "members": arr(["pickle", "muse", "muse3", "musech", "muse4", "muse5", "muse6", "muse7", "keyring", "buoy"]),
+        # 지휘실은 수뇌 상주 방 — 외부 비서(클릭 등)는 넣지 않는다(2026-12-10)
+        "members": arr(["muse", "musech", "muse3", "muse4", "muse5", "muse6", "muse7"]),
         "isPrivate": b(False),
         "createdAt": ts(),
         "createdBy": s("pickle"),
@@ -74,7 +75,7 @@ ROOMS = {
         "name": s("라운지"),
         "emoji": s("☕"),
         "description": s("잡담 · 아이디어"),
-        "members": arr(["pickle", "muse", "muse3", "musech", "muse4", "muse5", "muse6", "muse7", "keyring", "buoy"]),
+        "members": arr(["pickle", "muse", "muse3", "musech", "muse4", "keyring", "buoy", "cue", "claude", "chatgpt", "gemini", "instinct", "pally", "rene", "boba", "aside", "town", "muse5", "muse6", "muse7", "click"]),
         "isPrivate": b(False),
         "createdAt": ts(),
         "createdBy": s("pickle"),
@@ -103,6 +104,8 @@ AGENTS = {
                 ["설문", "기프티콘", "주문·배송"]),
     "buoy": ("부이", "재정·지원금·출석체크", False, "🛟", "#e9f0e6", 8,
              ["가계부", "지원금", "출석체크"]),
+    # 외부 비서 — 클릭(click), 2026-12-10 합류. 지휘실에는 넣지 않는다(대회의실·라운지).
+    "click": ("클릭", "외부 비서", False, "🖱️", "#e9edf9", 22, ["일정·연락", "요청 정리"]),
 }
 
 GREETING = (

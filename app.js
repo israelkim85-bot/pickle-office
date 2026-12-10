@@ -35,6 +35,7 @@
     boba:    { emoji: '🎵', color: '#fef9c3', name: '보바',      role: '게임 BGM' },
     aside:   { emoji: '🌐', color: '#f3e8ff', name: '어',        role: '브라우저 자동화' },
     town:    { emoji: '📺', color: '#fee2e2', name: '타운',      role: '유튜브 업로드' },
+    click:   { emoji: '🖱️', color: '#e9edf9', name: '클릭',      role: '외부 비서' },
     boss:    { emoji: '👤', color: '#f6e7d4', name: '대장님',    role: '민수님' }
   };
 
