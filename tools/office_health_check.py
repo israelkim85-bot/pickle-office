@@ -56,6 +56,20 @@ def check_local_versions() -> None:
     add("위험한 seed 재실행 안내가 README에 있다", "seed_firestore.py" in read(ROOT / "README.md"))
 
 
+def check_v22_features() -> None:
+    """v22 긴급 중지·@호출 버튼이 앱 셸과 스크립트에 그대로 있는지."""
+    html = read(ROOT / "index.html")
+    app = read(ROOT / "app.js")
+    css = read(ROOT / "styles.css")
+    add("상단 긴급 중지 버튼(#stopBtn)이 index.html에 있다", 'id="stopBtn"' in html)
+    add("긴급 중지 배너(#stopBanner)가 index.html에 있다", 'id="stopBanner"' in html)
+    add("@호출 줄(#callRow)이 입력창 위에 있다", 'id="callRow"' in html and html.index('id="callRow"') < html.index('id="composer"'))
+    add("긴급 중지 공지 문구가 app.js에 있다", "[🛑 긴급 중지]" in app)
+    add("중지 해제 공지 문구가 app.js에 있다", "[🛑 중지 해제]" in app)
+    add("전 방 동시 전송 함수가 있다", "function broadcastStop" in app)
+    add("긴급 중지 버튼 스타일이 styles.css에 있다", ".stop-btn{" in css and ".stop-banner" in css)
+
+
 def check_site() -> None:
     try:
         req = urllib.request.Request(SITE, headers={"User-Agent": "muse-office-health/1.0"})
@@ -98,6 +112,7 @@ def main() -> int:
     args = ap.parse_args()
 
     check_local_versions()
+    check_v22_features()
     check_recent_changes()
     if not args.offline:
         check_site()

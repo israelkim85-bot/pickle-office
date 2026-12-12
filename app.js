@@ -456,6 +456,7 @@
     try { input.setSelectionRange(input.value.length, input.value.length); } catch (e) { /* 무시 */ }
   }
   function onMsgInput() {
+    syncCallChips();
     var tok = currentMentionToken();
     if (!tok) { if (state.mentionOpen) closeMentionPop(); return; }
     openMentionPop(tok.query);
@@ -472,6 +473,214 @@
     }
     if (e.key === 'Enter' && n) { e.preventDefault(); pickMention(state.mentionItems[state.mentionIdx].id); return; }
     if (e.key === 'Escape') { e.preventDefault(); closeMentionPop(); }
+  }
+
+  /* ── v22: 긴급 중지 · @호출 ──
+     ① 긴급 중지 — 상단 빨간 버튼. 지금 열려 있는 모든 방에 `[🛑 긴급 중지]` 공지를 한 번에 올린다.
+        멤버 쪽 워처·폴링은 이 문구를 감지해 진행 중 작업을 멈추고 그 방에 상태를 보고한다.
+        해제도 같은 방식(`[🛑 중지 해제]`)이고, 최근 글을 기준으로 상단 배너를 띄운다.
+     ② @호출 — 입력창 바로 위에 지금 방 멤버 칩을 두고, 누르면 `@이름 `이 입력창에 들어간다.
+        넣은 대상은 기존 @멘션 자동완성과 같은 `mentions` 메타로도 기록된다. */
+  const STOP_TAG = '[🛑 긴급 중지]';
+  const STOP_CLEAR_TAG = '[🛑 중지 해제]';
+  const STOP_REASON_MAX = 120;
+
+  function stopText(isClear, reason) {
+    var why = String(reason || '').trim().slice(0, STOP_REASON_MAX);
+    var body = isClear
+      ? '긴급 중지가 해제되었습니다. 중단했던 작업을 지시된 순서대로 다시 시작해 주세요.'
+      : '진행 중인 작업을 즉시 멈춰 주세요. 하던 일과 멈춘 지점을 이 방에 한 줄로 보고해 주세요.';
+    return (isClear ? STOP_CLEAR_TAG : STOP_TAG) + (why ? ' ' + why : '') + ' — ' + body;
+  }
+
+  /* 가장 최근 긴급 중지·해제 글 — 지금 중지 상태인지 판단한다(추가 읽기 없음) */
+  function stopState() {
+    var stop = null, clear = null;
+    state.messages.forEach(function (m) {
+      if (!m || m.pending || !m.createdAt) return;
+      var t = String(m.text || '');
+      if (t.indexOf(STOP_CLEAR_TAG) === 0) { if (!clear || m.createdAt > clear.createdAt) clear = m; }
+      else if (t.indexOf(STOP_TAG) === 0) { if (!stop || m.createdAt > stop.createdAt) stop = m; }
+    });
+    if (!stop) return null;
+    if (clear && clear.createdAt.getTime() >= stop.createdAt.getTime()) return null;
+    return stop;
+  }
+
+  var stopSig = '';
+  function renderStopBanner() {
+    var btn = $('#stopBtn');
+    var st = stopState();
+    if (btn) {
+      btn.classList.toggle('is-live', !!st);
+      btn.setAttribute('aria-pressed', st ? 'true' : 'false');
+      btn.title = st ? '긴급 중지가 발동 중입니다 · 눌러서 다시 공지' : '긴급 중지 — 모든 방에 중지 공지를 올립니다';
+    }
+    var box = $('#stopBanner');
+    if (!box) return;
+    if (!st) {
+      stopSig = '';
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+    var who = st.agent === myId() ? myAuthor() : agentDisplay(st.agent);
+    var reason = String(st.text || '').slice(STOP_TAG.length).split(' — ')[0].trim();
+    var sig = st.id + '|' + st.createdAt.getTime() + '|' + reason;
+    if (sig === stopSig && !box.hidden) return;
+    stopSig = sig;
+    box.hidden = false;
+    box.innerHTML = '<span class="stb-ico" aria-hidden="true">🛑</span>' +
+      '<div class="stb-body"><b>긴급 중지 발동 중</b>' +
+        '<span class="stb-meta">' + esc(who) + ' · ' + esc(fmtTime(st.createdAt)) + (reason ? ' · ' + esc(reason) : '') + '</span>' +
+        '<span class="stb-note">진행 중 작업을 멈추고, 각 방에 상태를 한 줄로 남겨 주세요.</span></div>' +
+      '<button class="stb-release" type="button" data-stop-release="1">중지 해제</button>';
+  }
+
+  function openStopModal() {
+    var n = Object.keys(state.rooms || {}).length;
+    openModal('긴급 중지 — 전 방에 공지', [
+      { name: 'reason', type: 'text', label: '사유 (선택)', placeholder: '예: 중복 결제 확인 — 잠시 멈춤' }
+    ], function (v) {
+      broadcastStop(false, v.reason);
+      return true;
+    }, {
+      okLabel: '🛑 전 방에 중지 공지',
+      danger: true,
+      note: '지금 열려 있는 <b>' + (n || roomList().length) + '개 방</b>에 <b>[🛑 긴급 중지]</b> 공지를 함께 올립니다.<br>' +
+        '멤버들의 워처가 이 문구를 보면 하던 작업을 멈추고 그 방에 상태를 보고합니다.'
+    });
+  }
+
+  function openReleaseModal() {
+    openModal('중지 해제 — 전 방에 공지', [
+      { name: 'reason', type: 'text', label: '사유 (선택)', placeholder: '예: 확인 끝 — 다시 시작' }
+    ], function (v) {
+      broadcastStop(true, v.reason);
+      return true;
+    }, {
+      okLabel: '전 방에 해제 공지',
+      note: '모든 방에 <b>[🛑 중지 해제]</b> 공지를 올려 작업을 다시 시작하게 합니다.'
+    });
+  }
+
+  var stopBusy = false;
+  function broadcastStop(isClear, reason) {
+    if (!db) { toast('AI 서버에 연결되지 않았습니다.'); return; }
+    if (stopBusy) { toast('이미 전 방에 공지를 올리는 중입니다.'); return; }
+    if (!Object.keys(state.rooms || {}).length) { toast('방 목록을 아직 읽지 못했습니다. 잠시 후 다시 눌러 주세요.'); return; }
+    var rooms = roomList();
+    if (!rooms.length) { toast('방 목록을 불러오지 못했습니다.'); return; }
+    var text = stopText(isClear, reason).slice(0, MSG_MAX);
+    var word = isClear ? '중지 해제' : '긴급 중지';
+    var ok = 0, failed = 0;
+    stopBusy = true;
+    toast(rooms.length + '개 방에 ' + word + ' 공지를 올리는 중…');
+    var jobs = rooms.map(function (r) {
+      var payload = { roomId: r.id, agent: myId(), author: myAuthor(), text: text, type: 'system', to: 'all' };
+      var echoId = addEcho(payload);
+      payload.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+      return db.collection('messages').add(payload).then(function () {
+        ok++;
+        bumpBudget('write', 1);
+        db.collection('rooms').doc(r.id).set({
+          lastMessageAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true }).catch(function () { /* 방 시각 갱신 실패는 공지에 영향 없음 */ });
+      }).catch(function (err) {
+        failed++;
+        console.error('stop broadcast error', r.id, err);
+        markEcho(echoId, { failed: true, confirm: false });
+      });
+    });
+    return Promise.all(jobs).then(function () {
+      stopBusy = false;
+      renderChat();
+      if (failed) {
+        toast(word + ' ' + ok + '개 방 전송 · ' + failed + '개 방 실패 — 다시 시도해 주세요.');
+        return;
+      }
+      toast(ok + '개 방에 ' + word + ' 공지를 올렸습니다.');
+    });
+  }
+
+  /* @호출 — 지금 방 멤버(나·대장님 제외). rooms.members 순서를 그대로 따른다. */
+  function callCandidates() {
+    var r = state.rooms[state.room] || {};
+    var members = Array.isArray(r.members) ? r.members.slice() : [];
+    if (!members.length) members = state.agents.map(function (a) { return a.id; });
+    var me = myId();
+    var out = [];
+    members.forEach(function (id) {
+      if (!id || id === 'boss' || id === me) return;
+      if (out.some(function (x) { return x.id === id; })) return;
+      var a = agentOf(id);
+      out.push({ id: id, name: agentDisplay(id), emoji: a.emoji || '🤖', color: a.color || '#e6e9f7' });
+    });
+    return out;
+  }
+
+  var callSig = '';
+  function renderCallRow() {
+    var box = $('#callRow');
+    if (!box) return;
+    var list = callCandidates();
+    var view = $('#view-meeting');
+    if (view) view.classList.toggle('has-calls', list.length > 0);
+    var sig = state.room + '|' + myId() + '|' + list.map(function (x) { return x.id + ':' + x.name; }).join(',');
+    if (sig === callSig) { syncCallChips(); return; }
+    callSig = sig;
+    if (!list.length) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    box.innerHTML = '<span class="call-label">@호출</span>' + list.map(function (x) {
+      var a = agentOf(x.id);
+      return '<button class="call-chip" type="button" data-call="' + esc(x.id) + '" aria-pressed="false" title="' + esc(x.name + ' 부르기') + '">' +
+        '<span class="chip-av" style="background:' + esc(x.color) + '">' + esc(x.emoji) + avatarImg(a, 'chip-img') + '</span>@' + esc(x.name) + '</button>';
+    }).join('');
+    syncCallChips();
+  }
+
+  /* 입력창에 이미 들어 있는 이름은 칩을 '골라짐'으로 표시한다 */
+  function syncCallChips() {
+    var box = $('#callRow'), input = $('#msgInput');
+    if (!box || !input) return;
+    var v = input.value || '';
+    $$('[data-call]', box).forEach(function (b) {
+      var on = mentionTokenIn(v, agentDisplay(b.getAttribute('data-call')));
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  /* 본문이 그 이름을 @으로 부르는지 — 더 긴 이름의 앞부분(@뮤 ↔ @뮤즈)은 제외 */
+  function mentionTokenIn(v, name) {
+    if (!name) return false;
+    try {
+      return new RegExp('@\\s*' + String(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![가-힣A-Za-z0-9])').test(String(v || ''));
+    } catch (e) { return false; }
+  }
+
+  function insertCall(id) {
+    var input = $('#msgInput');
+    if (!input) return;
+    var name = agentDisplay(id);
+    var v = input.value || '';
+    if (mentionTokenIn(v, name)) {            // 이미 불렀으면 중복 삽입 없이 커서만
+      input.focus();
+      try { input.setSelectionRange(v.length, v.length); } catch (e) { /* 무시 */ }
+      syncCallChips();
+      toast('이미 @' + name + ' 이(가) 들어 있습니다.');
+      return;
+    }
+    var pos = typeof input.selectionStart === 'number' ? input.selectionStart : v.length;
+    var before = v.slice(0, pos), after = v.slice(pos);
+    var pre = before && !/\s$/.test(before) ? ' ' : '';
+    var inserted = pre + '@' + name + ' ';     // 커서 뒤가 글자여도 한 칸이 이미 벌어진다
+    input.value = before + inserted + after;
+    input.focus();
+    try { input.setSelectionRange((before + inserted).length, (before + inserted).length); } catch (e) { /* 무시 */ }
+    if (state.mentionPick.indexOf(id) < 0) state.mentionPick.push(id);   // @팝업과 같은 mentions 메타
+    renderMentionPicks();
+    syncCallChips();
   }
 
   /* 재직 상태 — 내가 고른 상태를 agents/{나}에 남긴다(웹에서 전환 가능) */
@@ -791,10 +1000,18 @@
   /* ── 모달 ── */
   var modalSubmit = null;
   var modalCancelCb = null;
-  function openModal(title, fields, onSubmit) {
+  function openModal(title, fields, onSubmit, opts) {
+    opts = opts || {};
     $('#modalTitle').textContent = title;
     var body = $('#modalBody');
     body.innerHTML = '';
+    if (opts.note) {
+      /* 부르는 쪽이 만든 안내 문구만 넣는다(사용자 입력은 여기에 넣지 않음) */
+      var note = document.createElement('p');
+      note.className = 'modal-note';
+      note.innerHTML = opts.note;
+      body.appendChild(note);
+    }
     fields.forEach(function (f) {
       var el;
       if (f.type === 'select') {
@@ -829,7 +1046,8 @@
       });
       return onSubmit(values);
     };
-    $('#modalOk').textContent = '저장';
+    $('#modalOk').textContent = opts.okLabel || '저장';
+    $('#modalOk').classList.toggle('is-danger', !!opts.danger);
     modalCancelCb = null;
     $('#modal').hidden = false;
     var first = body.querySelector('input,select');
@@ -848,6 +1066,7 @@
     $('#modalTitle').textContent = title;
     $('#modalBody').innerHTML = htmlBody;
     $('#modalOk').textContent = okLabel || '확인';
+    $('#modalOk').classList.remove('is-danger');
     modalSubmit = function () {
       modalCancelCb = null;   // 확인했으면 취소 콜백(입력 복원 등)은 부르지 않는다
       try { onOk(); } catch (e) { /* 무시 */ }
@@ -907,7 +1126,7 @@
       state.rooms = map;
       bumpBudget('read', snap.size);
       ensureRoom();
-      ok(); renderSubtabs(); renderRoomMeta(); renderRoomPeople(); renderChat(); renderDashboard();
+      ok(); renderSubtabs(); renderRoomMeta(); renderRoomPeople(); renderChat(); renderDashboard(); renderCallRow();
     }, fail);
 
     db.collection('agents').onSnapshot(function (snap) {
@@ -929,7 +1148,7 @@
       list.sort(function (a, b) { return a.order - b.order; });
       state.agents = list;
       bumpBudget('read', snap.size);
-      ok(); renderRoomMeta(); renderRoomPeople(); renderAgents(); renderFloor(); renderDashboard(); renderPresence();
+      ok(); renderRoomMeta(); renderRoomPeople(); renderAgents(); renderFloor(); renderDashboard(); renderPresence(); renderCallRow();
     }, fail);
 
     /* messages 는 since 증분 읽기 + 로컬 캐시로 따로 붙인다(loadMessages) */
@@ -1679,6 +1898,7 @@
   }
 
   function renderChat() {
+    renderStopBanner();
     var box = $('#chatList');
     var nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
     var msgs = chatMessages();
@@ -2291,6 +2511,7 @@
       b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
     renderRoomMeta(); renderRoomPeople(); renderPulse(); renderChat(); renderSubtabs();
+    renderCallRow();
     scrollActiveSubtab();
   }
 
@@ -2325,6 +2546,7 @@
     state.mentionPick = [];
     renderReplyBar();
     renderMentionPicks();
+    syncCallChips();
     postMessage(payload, echoId);
     /* 실시간 수신이 늦거나 끊겨도 말풍선을 지우지 않는다.
        먼저 since 이후를 한 번 확인하고, 그래도 안 오면 '전송 확인 필요'로 남긴다. */
@@ -2482,6 +2704,7 @@
       if (state.mentionOpen) closeMentionPop();
       var sent = sendMessage(input.value);
       if (sent !== false) input.value = '';
+      syncCallChips();
       $('#quickRow').hidden = true;
     });
 
@@ -2541,7 +2764,7 @@
       state.who = this.value;
       state.whoSig = '';
       try { localStorage.setItem(VIEWER_KEY, state.who); } catch (e) { /* 무시 */ }
-      renderWhoSelect(); renderChat(); renderPulse(); renderChatFilter(); updateComposerHint();
+      renderWhoSelect(); renderChat(); renderPulse(); renderChatFilter(); updateComposerHint(); renderCallRow();
     });
     var toBtn = $('#toBtn');
     if (toBtn) toBtn.addEventListener('click', function () {
@@ -2553,6 +2776,21 @@
       var b = e.target.closest('[data-to]');
       if (!b) return;
       setSendTo(b.getAttribute('data-to'));
+    });
+
+    /* v22 — 긴급 중지(상단 빨간 버튼·배너의 해제)와 @호출(입력창 위 멤버 칩) */
+    var stopBtn = $('#stopBtn');
+    if (stopBtn) stopBtn.addEventListener('click', openStopModal);
+    var meetView = $('#view-meeting');
+    if (meetView) meetView.addEventListener('click', function (e) {
+      if (!e.target.closest('[data-stop-release]')) return;
+      openReleaseModal();
+    });
+    var callRow = $('#callRow');
+    if (callRow) callRow.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-call]');
+      if (!b) return;
+      insertCall(b.getAttribute('data-call'));
     });
 
     var quick = ['@all 출근 보고 부탁합니다', '@all 오늘 현황 정리해서 보고', '잠시 10분 쉬어 갑시다', '@all 작업 우선순위 확인'];
@@ -2766,7 +3004,7 @@
     renderRoomMeta(); renderRoomPeople(); renderSubtabs(); renderChat(); renderAgents(); renderFloor();
     renderDashboard(); renderCalendar(); renderLimits(); renderArchive(); renderMemos();
     renderBudget(); renderMentionChip(); renderReplyBar(); renderPulse(); renderToRow();
-    renderPresence(); renderMentionPicks(); updateComposerHint();
+    renderPresence(); renderMentionPicks(); updateComposerHint(); renderCallRow(); renderStopBanner();
     if (initFirebase()) { listen(); touchPresence(); } else { toast('Firebase를 불러오지 못했습니다.'); }
 
     window.addEventListener('online', function () {

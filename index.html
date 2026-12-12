@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=21-3">
+<link rel="stylesheet" href="styles.css?v=22">
 </head>
 <body>
 
@@ -34,6 +34,9 @@
       </div>
     </div>
     <div class="topbar-actions">
+      <button class="stop-btn" id="stopBtn" type="button" aria-pressed="false" title="긴급 중지 — 모든 방에 중지 공지를 올립니다" aria-label="긴급 중지 — 모든 방에 중지 공지">
+        <span class="stop-ico" aria-hidden="true">🛑</span><span class="stop-txt">긴급 중지</span><span class="stop-short">중지</span>
+      </button>
       <button class="mention-chip" id="mentionChip" type="button" hidden aria-label="나를 부른 글">
         <span class="mc-ico">🔔</span><span class="mc-num" id="mentionCount">0</span>
       </button>
@@ -60,6 +63,7 @@
 
     <!-- 회의실 -->
     <section class="card view" id="view-meeting">
+      <div class="stop-banner" id="stopBanner" hidden></div>
       <div class="rooms" id="rooms">
         <div class="room-row">
           <span class="room-row-label">공용</span>
@@ -91,6 +95,7 @@
       <div class="reply-bar" id="replyBar" hidden></div>
       <div class="mention-picks" id="mentionPicks" hidden></div>
       <div class="mention-pop" id="mentionPop" hidden role="listbox" aria-label="@멘션 대상 고르기"></div>
+      <div class="call-row" id="callRow" role="group" aria-label="멤버 부르기" hidden></div>
       <form class="composer" id="composer" autocomplete="off">
         <button class="composer-plus" id="plusBtn" type="button" aria-label="빠른 지시">+</button>
         <input class="composer-input" id="msgInput" type="text" placeholder="대장님, 지시를 한 줄로 (@로 여러 명 부르기)" maxlength="500" enterkeyhint="send">
@@ -229,6 +234,6 @@
 
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
-<script src="app.js?v=21-3"></script>
+<script src="app.js?v=22"></script>
 </body>
 </html>

@@ -70,7 +70,13 @@ body.dim .stat,body.dim .memo,body.dim .act{background:var(--card-2)}
 }
 
 /* ── 상단 헤더 ── */
-.topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 2px 0}
+/* 스크롤과 상관없이 늘 보이는 상단(긴급 중지 버튼이 여기 있다) */
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 2px 4px;
+  position:sticky;top:0;z-index:35;
+  background:linear-gradient(180deg,#eff5ec 0%,#eff5ec 76%,rgba(239,245,236,0) 100%);
+}
+body.dim .topbar{background:linear-gradient(180deg,#14201a 0%,#14201a 76%,rgba(20,32,26,0) 100%)}
 .brand{display:flex;align-items:center;gap:10px;min-width:0}
 .avatar-wrap{width:56px;height:56px;border-radius:50%;overflow:hidden;flex:0 0 56px;box-shadow:0 4px 12px rgba(52,96,68,.16);background:#f4faf1}
 .avatar-wrap img{width:100%;height:100%;display:block;object-fit:cover}
@@ -80,6 +86,30 @@ body.dim .stat,body.dim .memo,body.dim .act{background:var(--card-2)}
 .live-dot{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px rgba(63,154,99,.16)}
 .live-dot.off{background:#b9cbb6;box-shadow:none}
 .topbar-actions{display:flex;align-items:center;gap:7px}
+
+/* 상단 긴급 중지 버튼 — 빨간 계열, 누르면 전 방에 [🛑 긴급 중지] 공지 */
+.stop-btn{
+  display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;
+  border:1px solid #a93226;
+  background:linear-gradient(180deg,#e2634a 0%,#c0392b 100%);
+  color:#fff;border-radius:14px;padding:9px 11px;
+  font-family:var(--font);font-size:13px;font-weight:800;line-height:1;
+  letter-spacing:-.2px;white-space:nowrap;cursor:pointer;
+  box-shadow:0 6px 14px rgba(192,57,43,.28), inset 0 1px 0 rgba(255,255,255,.22);
+}
+.stop-btn .stop-ico{font-size:14px;line-height:1}
+.stop-btn .stop-short{display:none}
+.stop-btn:active{transform:translateY(1px);box-shadow:0 3px 8px rgba(192,57,43,.3)}
+.stop-btn.is-live{
+  background:linear-gradient(180deg,#c0392b 0%,#96281b 100%);
+  box-shadow:0 0 0 3px rgba(192,57,43,.22), 0 6px 14px rgba(192,57,43,.3);
+  animation:stopPulse 1.8s ease-in-out infinite;
+}
+@keyframes stopPulse{
+  0%,100%{box-shadow:0 0 0 3px rgba(192,57,43,.18), 0 6px 14px rgba(192,57,43,.28)}
+  50%{box-shadow:0 0 0 7px rgba(192,57,43,.06), 0 6px 14px rgba(192,57,43,.34)}
+}
+@media (prefers-reduced-motion:reduce){.stop-btn.is-live{animation:none}}
 .server-pill{
   display:flex;align-items:center;gap:6px;
   border:1px solid var(--line-strong);
@@ -284,6 +314,37 @@ body.dim .person{background:#2b3d32;border-color:#405844;color:#c2d6c7}
   background:#fff;
   box-shadow:0 4px 14px rgba(52,96,68,.08);
 }
+
+/* @호출 — 입력창 바로 위 멤버 칩 한 줄(넘치면 가로 스와이프) */
+.call-row{
+  display:flex;align-items:center;gap:5px;
+  padding:0 16px 6px;
+  overflow-x:auto;overflow-y:hidden;
+  scrollbar-width:none;-ms-overflow-style:none;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior-x:contain;
+  -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 14px),rgba(0,0,0,0) 100%);
+  mask-image:linear-gradient(90deg,#000 calc(100% - 14px),rgba(0,0,0,0) 100%);
+}
+.call-row[hidden]{display:none}
+.call-row::-webkit-scrollbar{display:none;width:0;height:0}
+.call-label{flex:0 0 auto;font-size:10.5px;font-weight:800;color:var(--ink-3);margin-right:1px}
+.call-chip{
+  flex:0 0 auto;display:inline-flex;align-items:center;gap:3px;
+  border:1px solid var(--line-strong);background:var(--card-2);color:var(--ink-2);
+  border-radius:999px;padding:2px 9px 2px 3px;
+  font-family:var(--font);font-size:11.5px;font-weight:800;line-height:1.6;
+  white-space:nowrap;cursor:pointer;
+}
+.call-chip .chip-av{
+  width:16px;height:16px;flex:0 0 16px;border-radius:5px;
+  display:grid;place-items:center;font-size:9px;line-height:1;
+  position:relative;overflow:hidden;
+}
+.call-chip.is-on{border-color:#bfe0c7;background:#eaf6ec;color:#2f6b4a;box-shadow:inset 0 0 0 1px rgba(63,154,99,.16)}
+.call-chip:active{transform:scale(.97)}
+body.dim .call-chip{background:#2b3d32;border-color:#405844;color:#c2d6c7}
+body.dim .call-chip.is-on{background:#243b2e;border-color:#3d6b4d;color:#a9d9ba}
 .composer-plus{
   flex:0 0 40px;width:40px;height:40px;border-radius:13px;
   border:1px solid var(--line);background:var(--card-2);
@@ -871,6 +932,16 @@ body.dim .to-chip.is-on{background:#3d8159;border-color:#3d8159;color:#fff}
 body.dim .msg-room{background:#2b3d32;border-color:#405844;color:#93a89a}
 body.dim .msg-to{background:#22334a;border-color:#33506f;color:#a9c9ee}
 
+@media (max-width:430px){
+  .topbar{gap:6px}
+  .topbar-actions{gap:5px}
+  .stop-btn{padding:9px 10px;gap:4px;font-size:12px}
+  .stop-btn .stop-txt{display:none}
+  .stop-btn .stop-short{display:inline}
+  .server-pill{padding:9px 10px}
+  .server-label{display:none}
+}
+
 @media (max-width:400px){
   .pulse{padding:0 16px 8px;font-size:11px}
   .chat-filter{padding:0 12px 8px;gap:5px}
@@ -1006,3 +1077,43 @@ body.dim .ack-yes{background:#243b2e;border-color:#3d6b4d;color:#a9d9ba}
 
 /* 소통 줄의 미답 경고 */
 .pulse .pl-late{color:#c4543a;font-weight:800}
+
+/* ── v22: 긴급 중지 배너 · @호출 (2026-12-12) ── */
+
+/* @호출 줄이 보이면 @멘션 팝업을 그만큼 위로 올린다 */
+#view-meeting.has-calls .mention-pop{bottom:108px}
+
+/* 긴급 중지 발동 중 배너 — 회의실 카드 맨 위 */
+.stop-banner{
+  display:flex;align-items:center;gap:9px;
+  padding:10px 13px;
+  background:linear-gradient(180deg,#fdecea 0%,#f9ddd7 100%);
+  border-bottom:1px solid #eebbb0;
+  color:#7c2a1b;
+}
+.stop-banner[hidden]{display:none}
+.stb-ico{font-size:19px;line-height:1;flex:0 0 auto}
+.stb-body{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
+.stb-body b{font-size:13px;font-weight:800;letter-spacing:-.2px}
+.stb-meta{font-size:11px;font-weight:700;color:#9b4634;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stb-note{font-size:11px;font-weight:600;color:#a45744;line-height:1.45}
+.stb-release{
+  flex:0 0 auto;border:1px solid #c0392b;background:#fff;color:#a93226;
+  border-radius:11px;padding:8px 10px;cursor:pointer;
+  font-family:var(--font);font-size:11.5px;font-weight:800;line-height:1;white-space:nowrap;
+  box-shadow:0 2px 6px rgba(192,57,43,.14);
+}
+.stb-release:active{transform:translateY(1px)}
+body.dim .stop-banner{background:linear-gradient(180deg,#3a211c 0%,#2c1a16 100%);border-color:#6b3a2d;color:#f4c4b8}
+body.dim .stb-meta{color:#e7a494}
+body.dim .stb-note{color:#cf9284}
+body.dim .stb-release{background:#3a211c;border-color:#8d4534;color:#ffc9ba}
+
+/* 확인 모달의 안내 문구와 빨간 실행 버튼 */
+.modal-note{
+  margin:0;font-size:12.5px;line-height:1.65;color:var(--ink-2);
+  background:var(--card-2);border:1px solid var(--line);border-radius:12px;padding:9px 11px;
+}
+.modal-note b{color:var(--ink)}
+body.dim .modal-note{background:#2a3d31;border-color:#405844;color:#c2d6c7}
+.primary-btn.is-danger{background:linear-gradient(180deg,#e2634a,#c0392b);box-shadow:0 6px 14px rgba(192,57,43,.26)}
