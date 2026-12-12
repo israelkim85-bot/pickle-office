@@ -85,6 +85,7 @@ body.dim .topbar{background:linear-gradient(180deg,#14201a 0%,#14201a 76%,rgba(2
 .brand-text{min-width:0;overflow:hidden}
 .brand-title{margin:0;font-size:17px;font-weight:800;letter-spacing:-.3px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .brand-sub{margin:2px 0 0;font-size:13px;font-weight:500;color:var(--ink-2);display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden}
+.brand-sub > *{flex:0 0 auto}
 .brand-owner{display:none;white-space:nowrap}
 .live-dot{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px rgba(63,154,99,.16);flex:0 0 auto}
 .live-dot.off{background:#b9cbb6;box-shadow:none}
@@ -984,7 +985,7 @@ body.dim .msg.is-failed .msg-bubble{background:#33241d;border-color:#6b4535}
 
 /* 상단 바: 내 재직 상태 배지(누르면 전환) */
 .presence-badge{
-  display:inline-flex;align-items:center;gap:4px;
+  display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;white-space:nowrap;
   border:1px solid var(--line-strong);background:var(--card-2);color:var(--ink-2);
   border-radius:999px;padding:1px 8px 1px 7px;margin-left:4px;
   font-family:var(--font);font-size:11px;font-weight:800;line-height:1.7;cursor:pointer;
