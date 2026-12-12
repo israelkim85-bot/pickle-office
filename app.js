@@ -745,6 +745,8 @@
     if (!btn) return;
     var a = agentOf(myId());
     var p = presenceOf(a);
+    /* 대장님은 agents 문서(재직 기록)를 만들지 않으므로 '기록 없음' 대신 '접속 중'으로 보여 준다 */
+    if (myId() === 'boss' && !state.myStatus) p = { state: 'active', label: '접속 중', short: '접속 중', ago: '', status: 'online' };
     if (state.myStatus) {
       PRESENCE_CHOICES.forEach(function (c) {
         if (c.id !== state.myStatus) return;
