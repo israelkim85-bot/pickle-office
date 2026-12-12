@@ -1185,18 +1185,17 @@ body.dim .cf-clear .cf-num{background:#31513d;color:#c9ead3}
 .msg.is-callout .msg-bubble{animation:calloutFlash 1.2s ease-out 2}
 @media (prefers-reduced-motion:reduce){.msg.is-callout .msg-bubble{animation:none}}
 
-/* ── v23-1: 480px 앱 폭에서도 상단 바가 한 줄로 깔끔하게 ──
-   아바타·브랜드는 그대로 두고, 긴급 중지는 '중지'로 줄이며 조작 버튼을 34px로 줄인다. */
-@media (max-width:560px){
-  .topbar-actions{gap:4px}
-  .stop-btn{padding:8px 9px;border-radius:12px;font-size:12.5px}
-  .stop-btn .stop-txt{display:none}
-  .stop-btn .stop-short{display:inline}
-  .round-btn{width:34px;height:34px;border-radius:11px;font-size:15px}
-  .server-pill{padding:8px 9px}
-  .brand-title{font-size:15.5px;letter-spacing:-.2px}
-  .mention-chip{padding:8px 9px}
-}
+/* ── v23-1/4: 앱 폭(최대 480px)에서 상단 바가 한 줄로 깔끔하게 ──
+   · 데스크톱은 앱이 480px 상자에 들어가므로 뷰포트 기준 media query가 아니라 항상 적용한다.
+   · 아바타·브랜드는 그대로 두고, 긴급 중지는 '중지'로 줄이며 조작 버튼을 34px로 줄인다. */
+.topbar-actions{gap:4px}
+.stop-btn{padding:8px 9px;border-radius:12px;font-size:12.5px}
+.stop-btn .stop-txt{display:none}
+.stop-btn .stop-short{display:inline}
+.round-btn{width:34px;height:34px;border-radius:11px;font-size:15px}
+.server-pill{padding:8px 9px}
+.brand-title{font-size:15.5px;letter-spacing:-.2px}
+.mention-chip{padding:8px 9px}
 
 /* ── v23-2/3: 소통 지표 줄을 한 줄 가로 스크롤로(대화 자리를 넓게) ──
    순서: 방 이름 → 📥 내 앞 미답 → 마지막 글 … (넘치면 가로 스와이프) */
