@@ -70,6 +70,24 @@ def check_v22_features() -> None:
     add("긴급 중지 버튼 스타일이 styles.css에 있다", ".stop-btn{" in css and ".stop-banner" in css)
 
 
+def check_v23_features() -> None:
+    """v23 재구성·사용성 개선(긴 글 접기·URL 링크·모두 읽음·미답 바로가기·신선도)이 남아 있는지."""
+    html = read(ROOT / "index.html")
+    app = read(ROOT / "app.js")
+    css = read(ROOT / "styles.css")
+    sw = read(ROOT / "sw.js")
+    add("긴 글 접기 기준(280자·8줄)이 app.js에 있다", "LONG_CHARS" in app and "LONG_LINES" in app)
+    add("[더 보기] 단추(data-more)가 말풍선에 붙는다", "data-more=" in app and "is-clamped" in app)
+    add("URL 자동 링크가 안전 속성(target·rel)을 단다", 'target="_blank"' in app and "noopener noreferrer" in app)
+    add("URL은 http(s)만 링크로 만든다", "https?:\\/\\/" in app)
+    add("모두 읽음 단추(#readAllBtn)가 있다", 'id="readAllBtn"' in html and "function markAllRead" in app)
+    add("내 앞 미답 바로가기(data-jump-inbox)가 있다", "data-jump-inbox" in app and "function jumpToWaiting" in app)
+    add("재직 신선도에 '오래됨' 구분이 있다", "오래됨" in app)
+    add("맵 범례에 오래됨이 있다", 'bulb stale' in html)
+    add("v23 스타일(접힘·링크)이 styles.css에 있다", ".msg-text.is-clamped" in css and ".msg-link" in css)
+    add("서비스워커 캐시가 v23이다", "muse-office-v23" in sw)
+
+
 def check_site() -> None:
     try:
         req = urllib.request.Request(SITE, headers={"User-Agent": "muse-office-health/1.0"})
@@ -113,6 +131,7 @@ def main() -> int:
 
     check_local_versions()
     check_v22_features()
+    check_v23_features()
     check_recent_changes()
     if not args.offline:
         check_site()

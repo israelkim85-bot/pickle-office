@@ -1129,3 +1129,58 @@ body.dim .stb-release{background:#3a211c;border-color:#8d4534;color:#ffc9ba}
 .modal-note b{color:var(--ink)}
 body.dim .modal-note{background:#2a3d31;border-color:#405844;color:#c2d6c7}
 .primary-btn.is-danger{background:linear-gradient(180deg,#e2634a,#c0392b);box-shadow:0 6px 14px rgba(192,57,43,.26)}
+
+/* ── v23: 긴 글 접기 · URL 링크 · 내 앞 미답 바로가기 · 모두 읽음 (2026-12-12) ── */
+
+/* 긴 글은 앞부분만 보여 주고 [더 보기]로 편다 */
+.msg-text.is-clamped{
+  max-height:12.6em;overflow:hidden;
+  -webkit-mask-image:linear-gradient(180deg,#000 58%,rgba(0,0,0,.06) 100%);
+  mask-image:linear-gradient(180deg,#000 58%,rgba(0,0,0,.06) 100%);
+}
+.msg-bubble.has-long{padding-bottom:9px}
+.more-btn{
+  display:block;margin:7px 0 0;padding:3px 0;border:0;background:transparent;
+  font-family:var(--font);font-size:12.5px;font-weight:800;line-height:1.4;
+  color:#2f6b4a;cursor:pointer;text-align:left;
+}
+.more-btn:active{opacity:.7}
+.msg.is-me .more-btn{color:#d9f1e2;text-align:right;width:100%}
+body.dim .more-btn{color:#a9d9ba}
+
+/* 본문 URL — 클릭하면 새 탭(noopener noreferrer) */
+.msg-link{
+  color:#2a5f9e;font-weight:700;text-decoration:underline;
+  text-decoration-color:rgba(42,95,158,.35);text-underline-offset:2px;
+  word-break:break-all;
+}
+.msg-link:active{opacity:.75}
+.msg.is-me .msg-link{color:#eaf4ff;text-decoration-color:rgba(255,255,255,.5)}
+body.dim .msg-link{color:#9fc4f0}
+
+/* 소통 줄의 [내 앞 미답 N건 · 바로가기] */
+.pulse .pl-jump{
+  border:1px solid #d9b98a;background:#fdf5e6;color:#8a5a17;
+  border-radius:999px;padding:2px 8px;cursor:pointer;
+  font-family:var(--font);font-size:11px;font-weight:800;line-height:1.6;white-space:nowrap;
+}
+.pulse .pl-jump:active{transform:scale(.97)}
+body.dim .pulse .pl-jump{background:#3a3323;border-color:#6b5a34;color:#e8c98a}
+
+/* 모두 읽음 — 정리할 배지가 있을 때만 보인다 */
+.cf-clear{background:#eef6ee;border-color:#cfe4cf;color:#2f6b4a}
+.cf-clear .cf-num{background:#dcefdd;color:#2f6b4a}
+.cf-clear:active{transform:scale(.97)}
+body.dim .cf-clear{background:#243b2e;border-color:#3d6b4d;color:#a9d9ba}
+body.dim .cf-clear .cf-num{background:#31513d;color:#c9ead3}
+
+/* 맵 범례 — 오래됨(online이어도 흔적이 1시간 넘음) */
+.bulb.stale{background:#c6c9c4}
+
+/* 이동한 글을 잠깐 강조(지시함·멘션 바로가기) */
+@keyframes calloutFlash{
+  0%{box-shadow:0 0 0 0 rgba(224,166,102,.45)}
+  100%{box-shadow:0 0 0 10px rgba(224,166,102,0)}
+}
+.msg.is-callout .msg-bubble{animation:calloutFlash 1.2s ease-out 2}
+@media (prefers-reduced-motion:reduce){.msg.is-callout .msg-bubble{animation:none}}

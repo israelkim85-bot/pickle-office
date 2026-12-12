@@ -117,9 +117,14 @@
   const SILENT_MS = 6 * 60 * 60 * 1000;    // 이 시간 넘게 글을 안 남긴 멤버 = 조용한 뮤즈
   const FLOW_MS = 60 * 60 * 1000;          // 최근 1시간 = 대화가 도는지 보는 창
 
-  /* ── 신선도 기준: lastSeenAt이 얼마나 오래됐는지로 근무/대기/오프라인 판단 ── */
+  /* ── 신선도 기준: lastSeenAt이 얼마나 오래됐는지로 근무/대기/오래됨 판단 ── */
   const PRESENCE_ACTIVE_MS = 10 * 60 * 1000;   // 10분 안에 흔적 = 근무 중
-  const PRESENCE_IDLE_MS = 60 * 60 * 1000;     // 1시간 안 = 대기
+  const PRESENCE_IDLE_MS = 60 * 60 * 1000;     // 1시간 안 = 자리비움, 그 이상 = 오래됨(v23)
+
+  /* ── v23: 긴 글 접기 기준 ──
+     본문이 CHAR를 넘거나 줄바꿈이 LINES줄을 넘으면 앞부분만 보여 주고 [더 보기]로 편다. */
+  const LONG_CHARS = 280;
+  const LONG_LINES = 8;
 
   /* ── 입력 안전장치 ── */
   const MSG_MAX = 500;          // 한 줄 최대 길이(index.html maxlength와 동일)
@@ -158,6 +163,7 @@
     myStatus: '',
     ackOpen: null,   // ACK 선택 칩을 펼친 메시지 ID
     replyTo: null,   // 답글 대상 { id, text, who, roomId }
+    expanded: {},    // v23: [더 보기]로 펼친 긴 글 ID → 1
     who: 'pickle',   // 이 화면에서 '나'로 보는 에이전트(지시함 기준)
     inboxOn: false,  // 내 앞 지시만 모아 보기
     todoOn: false,   // 완료 안 된 지시만 보기
@@ -212,19 +218,30 @@
 
   /* 에이전트 신선도 — online 불리언보다 lastSeenAt의 나이가 실제에 가깝다.
      v21: 에이전트가 스스로 밝힌 status(working·online·away·offline)를 먼저 읽고,
-     흔적이 1시간 넘게 없으면 어떤 표시든 오프라인으로 본다. */
+     흔적이 1시간 넘게 없으면 어떤 표시든 실제 활동으로 보지 않는다.
+     v23: online=true여도 흔적이 1시간 넘게 없으면 '오래됨'으로 따로 적어,
+          지금 움직이는 에이전트(재직 중·온라인)와 구분한다. 흔적이 아예 없으면 '기록 없음'. */
   function presenceOf(a) {
     var d = a && a.lastSeenAt ? toDate(a.lastSeenAt) : null;
     var age = d ? Date.now() - d.getTime() : null;
     var st = a && a.status ? String(a.status) : '';
     var ago = d ? fmtAgo(d) : '';
-    if (age != null && age >= PRESENCE_IDLE_MS) return { state: 'stale', label: '오프라인', short: '오프라인', ago: ago, status: 'offline' };
+    if (age != null && age >= PRESENCE_IDLE_MS) {
+      return a && a.online
+        ? { state: 'stale', label: '오래됨', short: '오래됨', ago: ago, status: 'stale' }
+        : { state: 'stale', label: '오프라인', short: '오프라인', ago: ago, status: 'offline' };
+    }
     if (st === 'offline') return { state: 'stale', label: '오프라인', short: '오프라인', ago: ago, status: 'offline' };
     if (st === 'away') return { state: 'idle', label: '자리비움', short: '자리비움', ago: ago, status: 'away' };
     if (st === 'online') return { state: 'active', label: '온라인', short: '온라인', ago: ago, status: 'online' };
     if (st === 'working') return { state: 'active', label: '재직 중', short: '재직', ago: ago, status: 'working' };
     if (age != null && age < PRESENCE_ACTIVE_MS) return { state: 'active', label: '재직 중', short: '재직', ago: ago, status: 'working' };
     if (age != null) return { state: 'idle', label: '자리비움', short: '자리비움', ago: ago, status: 'away' };
+    if (!d) {
+      /* lastSeenAt이 한 번도 없던 문서 — online 플래그만 남은 경우와 구분한다 */
+      if (a && a.online) return { state: 'active', label: '온라인', short: '온라인', ago: '', status: 'online' };
+      return { state: 'stale', label: '기록 없음', short: '기록 없음', ago: '', status: 'offline' };
+    }
     return a && a.online
       ? { state: 'active', label: '재직 중', short: '재직', ago: '', status: 'working' }
       : { state: 'idle', label: '자리비움', short: '자리비움', ago: '', status: 'away' };
@@ -314,7 +331,7 @@
   }
 
   /* 이스케이프한 본문에 멘션만 색을 입힌다(원문 HTML은 절대 통과시키지 않음) */
-  function messageHTML(text) {
+  function mentionHTML(text) {
     var out = esc(text);
     var names = mentionNames().map(function (n) { return n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); });
     if (!names.length) return out;
@@ -322,6 +339,45 @@
       out = out.replace(new RegExp('@(' + names.join('|') + ')', 'g'), '<span class="mention">@$1</span>');
     } catch (e) { /* 정규식 실패 시 이스케이프 본문 그대로 */ }
     return out;
+  }
+
+  /* v23: 본문의 http(s) URL만 클릭 링크로 바꾼다.
+     · URL 조각만 떼어 먼저 이스케이프한 뒤 href·글자 양쪽에 넣는다(원문 HTML은 통과하지 않음).
+     · href는 esc()를 거치고 http(s)만 허용하므로 javascript: 같은 주소는 만들어지지 않는다.
+     · 링크 뒤에 붙은 마침표·괄호는 링크 밖으로 뺀다. */
+  const URL_RE = /https?:\/\/[^\s<>"'`]+/gi;
+  function trimUrlTail(s) {
+    var tail = '';
+    for (var i = 0; i < 4 && s.length; i++) {
+      var c = s.slice(-1);
+      if ('.,;:!?\'"'.indexOf(c) >= 0) { tail = c + tail; s = s.slice(0, -1); continue; }
+      if (c === ')' && s.split(')').length > s.split('(').length) { tail = c + tail; s = s.slice(0, -1); continue; }
+      if (c === ']' && s.split(']').length > s.split('[').length) { tail = c + tail; s = s.slice(0, -1); continue; }
+      break;
+    }
+    return { url: s, tail: tail };
+  }
+  function messageHTML(text) {
+    var src = String(text == null ? '' : text);
+    var out = '', last = 0, m;
+    URL_RE.lastIndex = 0;
+    while ((m = URL_RE.exec(src))) {
+      var u = trimUrlTail(m[0]);
+      if (u.url.length < 9) continue;                 // 'http://'만 있는 조각은 링크로 만들지 않는다
+      out += mentionHTML(src.slice(last, m.index));
+      out += '<a class="msg-link" href="' + esc(u.url) + '" target="_blank" rel="noopener noreferrer">' + esc(u.url) + '</a>' + esc(u.tail);
+      last = m.index + m[0].length;
+    }
+    out += mentionHTML(src.slice(last));
+    return out;
+  }
+
+  /* v23: 긴 글 — 글자 수나 줄 수가 기준을 넘으면 [더 보기]로 접어 둔다 */
+  function isLongMsg(m) {
+    var t = String((m && m.text) || '');
+    if (!t) return false;
+    if (t.length > LONG_CHARS) return true;
+    return t.split('\n').length > LONG_LINES;
   }
 
   /* ── v21: 읽음 · 확인 답 · 반응 · 멘션 고르기 · 재직 상태 · 미답 경고 ──
@@ -1682,13 +1738,68 @@
       if (!latest || m.createdAt > latest.createdAt) latest = m;
     });
     if (!latest) { toast('새로 부른 글은 없습니다.'); return; }
-    setRoom(latest.roomId);
+    focusMessage(latest);
+  }
+
+  /* ── v23: 내 앞 미답 지시로 바로가기 · 모두 읽음 ──
+     · waitingForMe(): 나에게 지정된(to·assignee·@이름) 글 중 확인 답(acks)이 아직 없는 글.
+       모두 이미 받아 둔 메시지·acks로만 세므로 추가 읽기가 없다.
+     · focusMessage(): 그 방으로 가서 글로 부드럽게 스크롤하고 5초 잠강 하이라이트한다.
+     · markAllRead(): 쌓인 새 글 배지·멘션 배지를 한 번에 정리한다(기기 표시만). */
+  function waitingForMe() {
+    var who = myId();
+    var out = [];
+    state.messages.forEach(function (m) {
+      if (!m || m.pending || !m.createdAt) return;
+      if (m.agent === who) return;
+      if (!addressedTo(m, who)) return;
+      var ac = state.acks[m.id];
+      if (ac && ac.status) return;      // 확인 답이 이미 달렸으면 넘어간다
+      out.push(m);
+    });
+    return out;
+  }
+
+  function focusMessage(m) {
+    if (!m) return;
+    setRoom(m.roomId);
     showView('meeting');
-    state.calloutId = latest.id;
+    state.calloutId = m.id;
     renderChat();
-    var el = document.querySelector('#chatList .msg[data-msg="' + latest.id + '"]');
-    if (el && el.scrollIntoView) { try { el.scrollIntoView({ block: 'center' }); } catch (e) { /* 무시 */ } }
-    setTimeout(function () { state.calloutId = null; renderChat(); }, 5000);
+    var sel = '#chatList .msg[data-msg="' + String(m.id).replace(/"/g, '\\"') + '"]';
+    var el = document.querySelector(sel);
+    if (!el) {
+      /* 그 방의 최근 120건 창 밖이면 지시함(모든 방)에서 다시 찾는다 */
+      state.inboxOn = true;
+      renderChat();
+      el = document.querySelector(sel);
+    }
+    if (el && el.scrollIntoView) {
+      try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+      catch (e) { try { el.scrollIntoView(); } catch (e2) { /* 무시 */ } }
+    } else {
+      toast('그 글이 화면 창(최근 120건) 밖에 있습니다.');
+    }
+    setTimeout(function () {
+      if (state.calloutId === m.id) { state.calloutId = null; renderChat(); }
+    }, 5000);
+  }
+
+  function jumpToWaiting() {
+    var list = waitingForMe();
+    if (!list.length) { toast('내 앞에 확인할 지시가 없습니다.'); return; }
+    list.sort(byCreatedAt);
+    focusMessage(list[list.length - 1]);
+    toast('내 앞 미답 지시 ' + list.length + '건 · 가장 최근 글로 이동했습니다.');
+  }
+
+  function markAllRead() {
+    var now = new Date().toISOString();
+    Object.keys(state.rooms || {}).forEach(function (id) { state.roomSeen[id] = now; });
+    state.messages.forEach(function (m) { if (m.roomId) state.roomSeen[m.roomId] = now; });
+    computeUnread();
+    renderSubtabs(); renderChatFilter(); renderChat(); saveMsgCache();
+    toast('모든 방의 새 글·알림 배지를 모두 읽음으로 정리했습니다.');
   }
 
   /* 무료 한도 자체 계측 표시 */
@@ -1771,6 +1882,11 @@
     /* v21 — 3분이 지나도 확인 답이 없는 지시를 빨간 배지로 */
     state.lateCount = countLate();
     if (state.lateCount) items.push('<span class="pl-late">⏰ 3분+ 미답 ' + state.lateCount + '건</span>');
+    /* v23 — 내 앞 미답 지시로 바로가기(누르면 그 방으로 가서 글로 스크롤·잠강 하이라이트) */
+    var waiting = waitingForMe();
+    if (waiting.length) {
+      items.push('<button class="pl-jump" type="button" data-jump-inbox="1" aria-label="내 앞 미답 지시 ' + waiting.length + '건으로 이동">📥 내 앞 미답 ' + waiting.length + '건 · 바로가기</button>');
+    }
     box.innerHTML = '<b class="pl-title">' + r.emoji + ' ' + esc(r.name) + ' 소통</b>' + items.join('');
     box.setAttribute('aria-label', r.name + ' 소통 상태 · ' + items.map(function (x) { return x.replace(/<[^>]+>/g, ''); }).join(' · '));
     box.hidden = false;
@@ -1917,6 +2033,8 @@
       var name = isMe ? myAuthor() : (a.displayName || m.author);
       var isSaved = isSavedMsg(m.id);
       var to = toLabel(m);
+      var long = !m.pending && isLongMsg(m);
+      var opened = !!(long && state.expanded[m.id]);
       var timeLabel = m.failed ? '⚠ 전송 실패' : m.confirm ? '⚠ 전송 확인 필요' : m.pending ? '보내는 중…' : fmtTime(m.createdAt);
       var roomTag = (state.inboxOn && m.roomId !== state.room)
         ? '<button class="msg-room" type="button" data-jump-room="' + esc(m.roomId) + '">' + esc(roomInfo(m.roomId).emoji + ' ' + roomInfo(m.roomId).name) + '</button>'
@@ -1936,7 +2054,11 @@
           '<button class="msg-save' + (isSaved ? ' on' : '') + '" type="button" data-archive-msg="' + esc(m.id) + '" ' +
           'aria-label="이 메시지를 DB에 저장">' + (isSaved ? '저장됨' : 'DB저장') + '</button>') +
         '</div>' +
-        '<div class="msg-bubble">' + replyQuoteHTML(m, byId) + messageHTML(m.text) + '</div>' +
+        '<div class="msg-bubble' + (long ? ' has-long' : '') + '">' + replyQuoteHTML(m, byId) +
+          '<div class="msg-text' + (long && !opened ? ' is-clamped' : '') + '">' + messageHTML(m.text) + '</div>' +
+          (long ? '<button class="more-btn" type="button" data-more="' + esc(m.id) + '" aria-expanded="' + (opened ? 'true' : 'false') + '">' +
+            (opened ? '접기' : '더 보기 · ' + m.text.length + '자') + '</button>' : '') +
+        '</div>' +
         readsLineHTML(m) +
         reactionsRowHTML(m) +
         ackRowHTML(m) +
@@ -2002,6 +2124,17 @@
     todoBtn.classList.toggle('is-on', state.todoOn);
     todoBtn.setAttribute('aria-pressed', state.todoOn ? 'true' : 'false');
     $('#todoNum').textContent = todoN > 99 ? '99+' : String(todoN);
+
+    /* v23 — 쌓인 새 글·멘션 배지를 한 번에 정리하는 '모두 읽음'(정리할 것이 있을 때만) */
+    var readAllBtn = $('#readAllBtn');
+    if (readAllBtn) {
+      var unreadTotal = 0;
+      Object.keys(state.unread || {}).forEach(function (k) { unreadTotal += state.unread[k] || 0; });
+      var clearN = Math.max(unreadTotal, state.mentionCount || 0);
+      readAllBtn.hidden = !clearN;
+      var readAllNum = $('#readAllNum');
+      if (readAllNum) readAllNum.textContent = clearN > 99 ? '99+' : String(clearN);
+    }
 
     var toBtn = $('#toBtn');
     if (toBtn) {
@@ -2759,6 +2892,9 @@
       state.todoOn = !state.todoOn;
       renderChat(); renderPulse();
     });
+    /* v23 — 모두 읽음(새 글·멘션 배지 한 번에 정리) */
+    var readAllBtn = $('#readAllBtn');
+    if (readAllBtn) readAllBtn.addEventListener('click', markAllRead);
     var whoSel = $('#whoSel');
     if (whoSel) whoSel.addEventListener('change', function () {
       state.who = this.value;
@@ -2783,6 +2919,7 @@
     if (stopBtn) stopBtn.addEventListener('click', openStopModal);
     var meetView = $('#view-meeting');
     if (meetView) meetView.addEventListener('click', function (e) {
+      if (e.target.closest('[data-jump-inbox]')) { jumpToWaiting(); return; }
       if (!e.target.closest('[data-stop-release]')) return;
       openReleaseModal();
     });
@@ -2879,6 +3016,15 @@
 
     /* 대화 → DB 저장 · 답글 · ACK 상태 */
     $('#chatList').addEventListener('click', function (e) {
+      var more = e.target.closest('[data-more]');
+      if (more) {
+        var mid2 = more.getAttribute('data-more');
+        if (state.expanded[mid2]) delete state.expanded[mid2]; else state.expanded[mid2] = 1;
+        renderChat();
+        var me2 = document.querySelector('#chatList .msg[data-msg="' + mid2 + '"]');
+        if (me2 && me2.scrollIntoView) { try { me2.scrollIntoView({ block: 'nearest' }); } catch (err) { /* 무시 */ } }
+        return;
+      }
       var jr = e.target.closest('[data-jump-room]');
       if (jr) {
         setRoom(jr.getAttribute('data-jump-room'));

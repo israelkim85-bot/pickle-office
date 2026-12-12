@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=22-2">
+<link rel="stylesheet" href="styles.css?v=23">
 </head>
 <body>
 
@@ -87,6 +87,7 @@
       <div class="chat-filter" id="chatFilter">
         <button class="cf-chip" id="inboxBtn" type="button" aria-pressed="false">📥 내 앞 지시<span class="cf-num" id="inboxNum">0</span></button>
         <button class="cf-chip" id="todoBtn" type="button" aria-pressed="false">⏳ 완료 안 됨<span class="cf-num" id="todoNum">0</span></button>
+        <button class="cf-chip cf-clear" id="readAllBtn" type="button" hidden>✔ 모두 읽음<span class="cf-num" id="readAllNum">0</span></button>
         <label class="cf-who">나 <select id="whoSel" aria-label="내가 누구인지 고르기"></select></label>
         <button class="cf-chip cf-to" id="toBtn" type="button" aria-expanded="false">👤 받는 사람</button>
       </div>
@@ -116,6 +117,7 @@
       <div class="legend">
         <span><i class="bulb on"></i>근무 중</span>
         <span><i class="bulb idle"></i>대기</span>
+        <span><i class="bulb stale"></i>오래됨</span>
       </div>
     </section>
 
@@ -234,6 +236,6 @@
 
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
-<script src="app.js?v=22-2"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>
