@@ -70,22 +70,25 @@ body.dim .stat,body.dim .memo,body.dim .act{background:var(--card-2)}
 }
 
 /* ── 상단 헤더 ── */
-/* 스크롤과 상관없이 늘 보이는 상단(긴급 중지 버튼이 여기 있다) */
+/* 스크롤과 상관없이 늘 보이는 상단(긴급 중지 버튼이 여기 있다)
+   · 480px 앱 폭에서는 한 줄, 실제 폰 폭(430 이하)에서는 두 줄로 자연히 나뉜다 */
 .topbar{
-  display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 2px 4px;
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;
+  padding:2px 2px 4px;
   position:sticky;top:0;z-index:35;
   background:linear-gradient(180deg,#eff5ec 0%,#eff5ec 76%,rgba(239,245,236,0) 100%);
 }
 body.dim .topbar{background:linear-gradient(180deg,#14201a 0%,#14201a 76%,rgba(20,32,26,0) 100%)}
-.brand{display:flex;align-items:center;gap:10px;min-width:0}
-.avatar-wrap{width:56px;height:56px;border-radius:50%;overflow:hidden;flex:0 0 56px;box-shadow:0 4px 12px rgba(52,96,68,.16);background:#f4faf1}
+.brand{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 auto}
+.avatar-wrap{width:44px;height:44px;border-radius:50%;overflow:hidden;flex:0 0 44px;box-shadow:0 4px 12px rgba(52,96,68,.16);background:#f4faf1}
 .avatar-wrap img{width:100%;height:100%;display:block;object-fit:cover}
-.brand-text{min-width:0}
-.brand-title{margin:0;font-size:18px;font-weight:800;letter-spacing:-.3px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.brand-sub{margin:2px 0 0;font-size:13px;font-weight:500;color:var(--ink-2);display:flex;align-items:center;gap:5px}
-.live-dot{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px rgba(63,154,99,.16)}
+.brand-text{min-width:0;overflow:hidden}
+.brand-title{margin:0;font-size:17px;font-weight:800;letter-spacing:-.3px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand-sub{margin:2px 0 0;font-size:13px;font-weight:500;color:var(--ink-2);display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden}
+.brand-owner{display:none;white-space:nowrap}
+.live-dot{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px rgba(63,154,99,.16);flex:0 0 auto}
 .live-dot.off{background:#b9cbb6;box-shadow:none}
-.topbar-actions{display:flex;align-items:center;gap:7px}
+.topbar-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto;margin-left:auto}
 
 /* 상단 긴급 중지 버튼 — 빨간 계열, 누르면 전 방에 [🛑 긴급 중지] 공지 */
 .stop-btn{
@@ -116,19 +119,20 @@ body.dim .topbar{background:linear-gradient(180deg,#14201a 0%,#14201a 76%,rgba(2
   background:var(--mint);
   color:var(--mint-ink);
   border-radius:999px;
-  padding:9px 13px;
+  padding:9px 10px;
   font-family:var(--font);font-size:13px;font-weight:700;
   box-shadow:inset 0 0 0 3px rgba(255,255,255,.5);
   cursor:pointer;white-space:nowrap;
 }
+.server-label{display:none}
 .server-gear{font-size:13px;opacity:.75}
 .server-state{width:8px;height:8px;border-radius:50%;background:#b9cbb6;margin-left:1px;flex:0 0 8px}
 .server-pill.is-live .server-state{background:var(--green);box-shadow:0 0 0 3px rgba(63,154,99,.18)}
 .server-pill.is-down .server-state{background:#d1654f;box-shadow:0 0 0 3px rgba(209,101,79,.18)}
 .server-pill.is-live{background:#e6f3ea;color:#3f7a58}
 .round-btn{
-  width:42px;height:42px;border-radius:14px;border:1px solid var(--line-strong);
-  background:#fdfefb;font-size:17px;line-height:1;display:grid;place-items:center;cursor:pointer;
+  width:38px;height:38px;border-radius:12px;border:1px solid var(--line-strong);
+  background:#fdfefb;font-size:16px;line-height:1;display:grid;place-items:center;cursor:pointer;
   box-shadow:var(--shadow-sm);
 }
 
@@ -933,13 +937,20 @@ body.dim .msg-room{background:#2b3d32;border-color:#405844;color:#93a89a}
 body.dim .msg-to{background:#22334a;border-color:#33506f;color:#a9c9ee}
 
 @media (max-width:430px){
-  .topbar{gap:6px}
-  .topbar-actions{gap:5px}
-  .stop-btn{padding:9px 10px;gap:4px;font-size:12px}
+  /* 폰 폭 — 브랜드는 첫 줄 전체, 조작 버튼은 둘째 줄 오른쪽 */
+  .brand{flex:1 1 100%}
+  .brand-owner{display:inline}
+  .topbar-actions{flex:1 1 100%;justify-content:flex-end;margin-left:0}
+  .server-pill{padding:9px 11px}
+  .server-label{display:inline}
+}
+
+@media (max-width:340px){
   .stop-btn .stop-txt{display:none}
   .stop-btn .stop-short{display:inline}
-  .server-pill{padding:9px 10px}
-  .server-label{display:none}
+  .round-btn{width:34px;height:34px;border-radius:11px;font-size:15px}
+  .avatar-wrap{width:38px;height:38px;flex:0 0 38px}
+  .brand-title{font-size:15.5px}
 }
 
 @media (max-width:400px){
