@@ -54,7 +54,7 @@ ROOMS = {
         "name": s("대회의실"),
         "emoji": s("🏛️"),
         "description": s("공모전 · 프로젝트"),
-        "members": arr(["pickle", "muse", "muse3", "musech", "muse4", "keyring", "buoy", "cue", "claude", "chatgpt", "gemini", "instinct", "pally", "rene", "boba", "aside", "town", "muse5", "muse6", "muse7", "click"]),
+        "members": arr(["pickle", "muse", "muse3", "musech", "muse4", "keyring", "buoy", "cue", "claude", "chatgpt", "gemini", "instinct", "pally", "rene", "boba", "aside", "town", "muse5", "muse6", "muse7", "muse8", "muse9", "click"]),
         "isPrivate": b(False),
         "createdAt": ts(),
         "createdBy": s("pickle"),
@@ -65,7 +65,7 @@ ROOMS = {
         "emoji": s("🩵"),
         "description": s("실무 지휘 · 즉시 실행"),
         # 지휘실은 수뇌 상주 방 — 외부 비서(클릭 등)는 넣지 않는다(2026-12-10)
-        "members": arr(["muse", "musech", "muse3", "muse4", "muse5", "muse6", "muse7"]),
+        "members": arr(["muse", "musech", "muse3", "muse4", "muse5", "muse6", "muse7", "muse8", "muse9"]),
         "isPrivate": b(False),
         "createdAt": ts(),
         "createdBy": s("pickle"),
@@ -75,7 +75,7 @@ ROOMS = {
         "name": s("라운지"),
         "emoji": s("☕"),
         "description": s("잡담 · 아이디어"),
-        "members": arr(["pickle", "muse", "muse3", "musech", "muse4", "keyring", "buoy", "cue", "claude", "chatgpt", "gemini", "instinct", "pally", "rene", "boba", "aside", "town", "muse5", "muse6", "muse7", "click"]),
+        "members": arr(["pickle", "muse", "muse3", "musech", "muse4", "keyring", "buoy", "cue", "claude", "chatgpt", "gemini", "instinct", "pally", "rene", "boba", "aside", "town", "muse5", "muse6", "muse7", "muse8", "muse9", "click"]),
         "isPrivate": b(False),
         "createdAt": ts(),
         "createdBy": s("pickle"),
@@ -100,6 +100,9 @@ AGENTS = {
     # 6·7호기 뮤즈 — 뮤식(muse6)·뮤셉(muse7), 2026-12-09 합류
     "muse6": ("뮤식", "6호기 · 뮤즈", False, "🌰", "#fbe8cf", 20, []),
     "muse7": ("뮤셉", "7호기 · 뮤즈", False, "🌿", "#d9f2ea", 21, []),
+    # 8·9호기 뮤즈 — 뮤엣(muse8)·뮤란(muse9), 2026-12-12 합류 (역할 미정)
+    "muse8": ("뮤엣", "8호기 · 뮤즈 (역할 미정)", False, "🪻", "#ede7f6", 23, []),
+    "muse9": ("뮤란", "9호기 · 뮤즈 (역할 미정)", False, "🌼", "#fef3c7", 24, []),
     "keyring": ("키링", "설문·기프티콘·주문/배송", False, "🔑", "#f7ebe4", 7,
                 ["설문", "기프티콘", "주문·배송"]),
     "buoy": ("부이", "재정·지원금·출석체크", False, "🛟", "#e9f0e6", 8,
