@@ -1866,6 +1866,11 @@
     var p = roomPulse(state.room);
     var r = roomInfo(state.room);
     var items = [];
+    /* v23 — 내 앞 미답 지시로 바로가기(폰 폭에서도 가장 먼저 보이도록 맨 앞에 둔다) */
+    var waiting = waitingForMe();
+    if (waiting.length) {
+      items.push('<button class="pl-jump" type="button" data-jump-inbox="1" aria-label="내 앞 미답 지시 ' + waiting.length + '건으로 이동">📥 내 앞 미답 ' + waiting.length + '건 · 바로가기</button>');
+    }
     items.push('<span class="pl-last">' + (p.lastAgo == null ? '🚫 마지막 글 없음' : '🕐 마지막 글 ' + esc(fmtAgo(p.lastAt))) + '</span>');
     items.push('<span>최근 1시간 뮤즈 대화 ' + p.recentCount + '건' + (p.speakerCount ? ' · ' + p.speakerCount + '명' : '') + '</span>');
     if (p.silent.length) {
@@ -1882,11 +1887,6 @@
     /* v21 — 3분이 지나도 확인 답이 없는 지시를 빨간 배지로 */
     state.lateCount = countLate();
     if (state.lateCount) items.push('<span class="pl-late">⏰ 3분+ 미답 ' + state.lateCount + '건</span>');
-    /* v23 — 내 앞 미답 지시로 바로가기(누르면 그 방으로 가서 글로 스크롤·잠강 하이라이트) */
-    var waiting = waitingForMe();
-    if (waiting.length) {
-      items.push('<button class="pl-jump" type="button" data-jump-inbox="1" aria-label="내 앞 미답 지시 ' + waiting.length + '건으로 이동">📥 내 앞 미답 ' + waiting.length + '건 · 바로가기</button>');
-    }
     box.innerHTML = '<b class="pl-title">' + r.emoji + ' ' + esc(r.name) + ' 소통</b>' + items.join('');
     box.setAttribute('aria-label', r.name + ' 소통 상태 · ' + items.map(function (x) { return x.replace(/<[^>]+>/g, ''); }).join(' · '));
     box.hidden = false;

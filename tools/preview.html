@@ -12,8 +12,14 @@
 </style>
 </head>
 <body>
-  <div class="frame"><h2>360px — SM 폰</h2><iframe src="../index.html" width="360" title="360px 미리보기"></iframe></div>
-  <div class="frame"><h2>390px — 아이폰</h2><iframe src="../index.html" width="390" title="390px 미리보기"></iframe></div>
-  <div class="frame"><h2>480px — 앱 최대 폭</h2><iframe src="../index.html" width="480" title="480px 미리보기"></iframe></div>
+  <div class="frame"><h2>360px — SM 폰</h2><iframe data-src="../index.html" width="360" title="360px 미리보기"></iframe></div>
+  <div class="frame"><h2>390px — 아이폰</h2><iframe data-src="../index.html" width="390" title="390px 미리보기"></iframe></div>
+  <div class="frame"><h2>480px — 앱 최대 폭</h2><iframe data-src="../index.html" width="480" title="480px 미리보기"></iframe></div>
+<script>
+  /* iframe이 브라우저 HTTP 캐시의 옛 앱 셸을 물지 않도록 매번 새 주소로 연다 */
+  document.querySelectorAll('iframe[data-src]').forEach(function (f) {
+    f.src = f.getAttribute('data-src') + '?preview=' + Date.now();
+  });
+</script>
 </body>
 </html>
