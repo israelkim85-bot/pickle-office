@@ -16,9 +16,15 @@
   <div class="frame"><h2>390px — 아이폰</h2><iframe data-src="../index.html" width="390" title="390px 미리보기"></iframe></div>
   <div class="frame"><h2>480px — 앱 최대 폭</h2><iframe data-src="../index.html" width="480" title="480px 미리보기"></iframe></div>
 <script>
-  /* iframe이 브라우저 HTTP 캐시의 옛 앱 셸을 물지 않도록 매번 새 주소로 연다 */
+  /* iframe이 브라우저 HTTP 캐시의 옛 앱 셸을 물지 않도록 매번 새 주소로 연다.
+     ?view=map / ?room=command 같은 화면 지정은 iframe에도 그대로 넘긴다. */
+  var carry = new URLSearchParams(location.search);
+  carry.delete('t');
   document.querySelectorAll('iframe[data-src]').forEach(function (f) {
-    f.src = f.getAttribute('data-src') + '?preview=' + Date.now();
+    var u = new URL(f.getAttribute('data-src'), location.href);
+    carry.forEach(function (v, k) { u.searchParams.set(k, v); });
+    u.searchParams.set('preview', Date.now());
+    f.src = u.href;
   });
 </script>
 </body>
