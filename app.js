@@ -13,26 +13,28 @@
   };
 
   /* 컬렉션에 문서가 없을 때 쓰는 기본 표시값 */
+  /* color = 그 멤버 아바타(아이콘)의 배경 색을 밝게 맞춘 값 — 2026-12-12 뮤츠 지시로
+     전 멤버를 아바타 색 기준으로 정리(v23-10). 무지개(뮤브)만 아래 AVATAR_GRADIENTS를 쓴다. */
   const AGENT_META = {
-    pickle:  { emoji: '🧡', color: '#fbe6cd', name: '피',        role: '민수님 전용 비서 · 사역·일상 총괄' },
-    muse:    { emoji: '🖥️', color: '#e6e9f7', name: '뮤즈',     role: 'PC 오케스트레이션 총괄' },
+    pickle:  { emoji: '🧡', color: '#d5eefc', name: '피',        role: '민수님 전용 비서 · 사역·일상 총괄' },
+    muse:    { emoji: '🖥️', color: '#e3f0df', name: '뮤즈',     role: 'PC 오케스트레이션 총괄' },
     muse3:   { emoji: '📱', color: '#e4ecf8', name: '뮤쓸',      role: '신학·주석·블로그·생활 재정' },
-    musech:  { emoji: '💠', color: '#e2f2f4', name: '뮤츠',      role: '콘텐츠·채널 운영' },
+    musech:  { emoji: '💠', color: '#d7e4fd', name: '뮤츠',      role: '콘텐츠·채널 운영' },
     muse4:   { emoji: '🟣', color: '#ede9fe', name: '뮤포',      role: '영상팀 총괄 · 유튜브 제작' },
     muse5:   { emoji: '🎈', color: '#fbe3f0', name: '뮤팝',      role: '뮤 서포트 · 납품 확인·상태 관리·중계' },
     muse6:   { emoji: '🌰', color: '#fbe8cf', name: '뮤식',      role: '6호기 · 뮤즈' },
     muse7:   { emoji: '🌿', color: '#d9f2ea', name: '뮤셉',      role: '7호기 · 뮤즈' },
-    muse8:   { emoji: '🪻', color: '#ede7f6', name: '뮤엣',      role: '8호기 · 뮤즈 (역할 미정)' },
-    muse9:   { emoji: '🌼', color: '#fef3c7', name: '뮤란',      role: '9호기 · 뮤즈 (역할 미정)' },
-    muse10:  { emoji: '🍀', color: '#d9f0fb', name: '뮤텐',      role: '10호기 · 뮤즈 (역할 미정)' },
-    muse11:  { emoji: '🌺', color: '#fbdcea', name: '뮤븐',      role: '11호기 · 뮤즈 (역할 미정)' },
-    muse12:  { emoji: '🦋', color: '#e2e8ef', name: '뮤브',      role: '12호기 · 뮤즈 (역할 미정)' },
+    muse8:   { emoji: '🌫️', color: '#eaedf1', name: '뮤엣',      role: '8호기 · 뮤즈 (역할 미정)' },
+    muse9:   { emoji: '🌸', color: '#f9c3d8', name: '뮤란',      role: '9호기 · 뮤즈 (역할 미정)' },
+    muse10:  { emoji: '🌌', color: '#1e2a5a', name: '뮤텐',      role: '10호기 · 뮤즈 (역할 미정)' },
+    muse11:  { emoji: '🍃', color: '#e4f8c8', name: '뮤븐',      role: '11호기 · 뮤즈 (역할 미정)' },
+    muse12:  { emoji: '🌈', color: '#dcc8f2', name: '뮤브',      role: '12호기 · 뮤즈 (역할 미정)' },
     keyring: { emoji: '🔑', color: '#f7ebe4', name: '키링',      role: '설문·기프티콘·주문/배송' },
     buoy:    { emoji: '🛟', color: '#e9f0e6', name: '부이',      role: '재정·지원금·출석체크' },
-    cue:     { emoji: '🎬', color: '#dbeafe', name: '큐',        role: '영상·로고스 조사' },
-    claude:  { emoji: '✍️', color: '#fef3c7', name: '클',        role: '1청년부 설교·다듬기' },
+    cue:     { emoji: '🎬', color: '#f6f1e3', name: '큐',        role: '영상·로고스 조사' },
+    claude:  { emoji: '✍️', color: '#f8dcd1', name: '클',        role: '1청년부 설교·다듬기' },
     chatgpt: { emoji: '🎨', color: '#dcfce7', name: '챗',        role: '이미지·공과' },
-    gemini:  { emoji: '💎', color: '#ede9fe', name: '젬',        role: '설교 초안·코딩' },
+    gemini:  { emoji: '💎', color: '#eaeafc', name: '젬',        role: '설교 초안·코딩' },
     instinct: { emoji: '🧩', color: '#fce7f3', name: '인',        role: 'PPT·영상 조립' },
     pally:   { emoji: '🦙', color: '#ffedd5', name: '팰리',      role: 'HWPX·영상 백업' },
     hark:    { emoji: '🦉', color: '#e0e7ff', name: '하크',      role: 'HWP·PPT·코딩' },
@@ -201,8 +203,18 @@
   const pad = function (n) { return (n < 10 ? '0' : '') + n; };
 
   /* 에이전트 아이콘 아바타 — 아이콘 이미지를 깔고, 로드 실패 시 기존 이모지가 그대로 보인다 */
-  const AVATAR_V = '18';
+  const AVATAR_V = '19';
   function avatarSrc(id) { return 'icons/agents/' + encodeURIComponent(id) + '.png?v=' + AVATAR_V; }
+  /* 아바타 바탕색 — 문서 색을 쓰되, 아이콘이 무지개인 멤버(뮤브)는 그라디언트로 덮는다.
+     Firestore agents/{id}.color는 hex 하나로 남겨 옛 툴·파서가 깨지지 않게 하고,
+     화면에서만 여기 정의한 무지개를 보여 준다. */
+  const AVATAR_GRADIENTS = {
+    muse12: 'linear-gradient(135deg,#f9a8bf,#f7bd8c,#f2dc7a,#9bd97e,#8ec3f2,#b39ce8)'
+  };
+  function avBg(a) {
+    if (!a) return '#e6e9f7';
+    return AVATAR_GRADIENTS[a.id] || a.color || '#e6e9f7';
+  }
   function avatarImg(a, cls) {
     if (!a || !a.id || a.id === 'boss') return '';
     return '<img class="av-img' + (cls ? ' ' + cls : '') + '" src="' + avatarSrc(a.id) + '" alt="" aria-hidden="true" loading="lazy" onerror="this.remove()">';
@@ -696,7 +708,7 @@
     box.innerHTML = '<span class="call-label">@호출</span>' + list.map(function (x) {
       var a = agentOf(x.id);
       return '<button class="call-chip" type="button" data-call="' + esc(x.id) + '" aria-pressed="false" title="' + esc(x.name + ' 부르기') + '">' +
-        '<span class="chip-av" style="background:' + esc(x.color) + '">' + esc(x.emoji) + avatarImg(a, 'chip-img') + '</span>@' + esc(x.name) + '</button>';
+        '<span class="chip-av" style="background:' + esc(avBg(x)) + '">' + esc(x.emoji) + avatarImg(a, 'chip-img') + '</span>@' + esc(x.name) + '</button>';
     }).join('');
     syncCallChips();
   }
@@ -1998,7 +2010,7 @@
       var a = agentOf(id);
       var p = presenceOf(a);
       return '<span class="person" title="' + esc(p.label + (p.ago ? ' · ' + p.ago : '')) + '">' +
-        '<span class="chip-av" style="background:' + esc(a.color) + '">' + a.emoji + avatarImg(a, 'chip-img') + '</span>' +
+        '<span class="chip-av" style="background:' + esc(avBg(a)) + '">' + a.emoji + avatarImg(a, 'chip-img') + '</span>' +
         esc(a.displayName) + '<i class="pd-dot ' + p.state + '"></i>' +
         '<em class="pd-tag ' + p.state + '">' + esc(p.short || p.label) + '</em></span>';
     }).join('');
@@ -2051,7 +2063,7 @@
       return '<div class="msg' + (isMe ? ' is-me' : '') + (m.pending ? ' is-pending' : '') +
         (m.failed ? ' is-failed' : '') +
         (state.calloutId === m.id ? ' is-callout' : '') + '" data-msg="' + esc(m.id) + '">' +
-        '<div class="msg-avatar" style="background:' + esc(a.color) + '">' + a.emoji + avatarImg(a) + '</div>' +
+        '<div class="msg-avatar" style="background:' + esc(avBg(a)) + '">' + a.emoji + avatarImg(a) + '</div>' +
         '<div class="msg-body">' +
         '<div class="msg-head"><span class="msg-name">' + esc(name) + '</span>' +
         '<span class="msg-time' + (m.failed || m.confirm ? ' is-warn' : '') + '">' + esc(timeLabel) + '</span>' +
@@ -2275,7 +2287,7 @@
     box.innerHTML = state.agents.map(function (a) {
       var p = presenceOf(a);
       return '<div class="agent-card" data-presence="' + p.state + '">' +
-        '<div class="agent-emoji" style="background:' + esc(a.color) + '">' + a.emoji + avatarImg(a) + '</div>' +
+        '<div class="agent-emoji" style="background:' + esc(avBg(a)) + '">' + a.emoji + avatarImg(a) + '</div>' +
         '<div><div class="agent-name">' + esc(a.displayName) + '</div>' +
         '<div class="agent-role">' + esc(a.role) + '</div></div>' +
         '<div class="agent-state' + (p.state === 'active' ? ' on' : p.state === 'idle' ? ' warn' : '') + '"><i></i>' + esc(p.label) +
@@ -2293,7 +2305,7 @@
       ? '<div class="oc-tags">' + opts.tags.map(function (t) { return '<span class="oc-tag">' + esc(t) + '</span>'; }).join('') + '</div>'
       : '';
     return '<div class="org-card' + (opts.cls ? ' ' + opts.cls : '') + '" data-agent="' + esc(a.id) + '" data-presence="' + p.state + '">' +
-      '<span class="oc-av" style="background:' + esc(a.color) + '">' + a.emoji + avatarImg(a) + presenceDot(p) + '</span>' +
+      '<span class="oc-av" style="background:' + esc(avBg(a)) + '">' + a.emoji + avatarImg(a) + presenceDot(p) + '</span>' +
       '<div class="oc-body">' +
         '<div class="oc-top"><b class="oc-name">' + esc(a.displayName) + '</b>' + tag + '</div>' +
         '<div class="oc-role">' + esc(opts.role != null ? opts.role : (a.role || '')) + '</div>' +
@@ -2327,7 +2339,7 @@
     html += '<section class="org-block org-video">' +
       '<div class="org-head"><h3>🎬 영상팀</h3><span class="org-note">팀장 ' + esc(leader.displayName) + ' · 팀원 ' + VIDEO_TEAM_MEMBERS.length + '명</span></div>' +
       '<div class="team-leader" data-agent="' + esc(leader.id) + '">' +
-        '<span class="oc-av lg" style="background:' + esc(leader.color) + '">' + leader.emoji + avatarImg(leader) + presenceDot(presenceOf(leader)) + '</span>' +
+        '<span class="oc-av lg" style="background:' + esc(avBg(leader)) + '">' + leader.emoji + avatarImg(leader) + presenceDot(presenceOf(leader)) + '</span>' +
         '<div class="oc-body">' +
           '<div class="oc-top"><b class="oc-name">' + esc(leader.displayName) + '</b>' +
             '<span class="oc-badge is-lead">팀장</span></div>' +
@@ -2338,7 +2350,7 @@
       VIDEO_TEAM_MEMBERS.map(function (m) {
         var a = agentOf(m.id);
         return '<div class="team-chip" data-agent="' + esc(a.id) + '" data-presence="' + presenceOf(a).state + '">' +
-          '<span class="oc-av sm" style="background:' + esc(a.color) + '">' + a.emoji + avatarImg(a) + presenceDot(presenceOf(a)) + '</span>' +
+          '<span class="oc-av sm" style="background:' + esc(avBg(a)) + '">' + a.emoji + avatarImg(a) + presenceDot(presenceOf(a)) + '</span>' +
           '<div class="tc-body"><div class="tc-name">' + esc(a.displayName) + '</div>' +
             '<div class="tc-job">' + esc(m.job) + (m.etc ? '<span class="tc-etc">· ' + esc(m.etc) + '</span>' : '') + '</div>' +
           '</div></div>';
@@ -2362,7 +2374,7 @@
         ? '<span class="fn-tag is-lead">팀장</span>'
         : (VIDEO_TEAM_IDS[a.id] ? '<span class="fn-tag">영상</span>' : '');
       return '<div class="floor-node" data-agent="' + esc(a.id) + '" data-presence="' + presenceOf(a).state + '">' +
-        '<span class="fn-emoji" style="background:' + esc(a.color) + '">' + a.emoji + avatarImg(a) + '</span>' +
+        '<span class="fn-emoji" style="background:' + esc(avBg(a)) + '">' + a.emoji + avatarImg(a) + '</span>' +
         '<div><div class="fn-name">' + esc(a.displayName) + tag + '</div>' +
         '<div class="fn-role">' + esc(a.role) + '</div></div>' +
         '<span class="fn-dot ' + presenceOf(a).state + '" title="' + esc(presenceOf(a).label + (presenceOf(a).ago ? ' · ' + presenceOf(a).ago : '')) + '"></span>' +
@@ -2409,7 +2421,7 @@
     $('#activityList').innerHTML = recent.length ? recent.map(function (m) {
       var a = agentOf(m.agent);
       var who = agentDisplay(m.agent) || m.author;
-      return '<div class="act"><span class="act-av" style="background:' + esc(a.color) + '">' + a.emoji + avatarImg(a) + '</span><div style="min-width:0"><div class="act-who">' + esc(who) + '</div>' +
+      return '<div class="act"><span class="act-av" style="background:' + esc(avBg(a)) + '">' + a.emoji + avatarImg(a) + '</span><div style="min-width:0"><div class="act-who">' + esc(who) + '</div>' +
         '<div class="act-text">' + esc(m.text.slice(0, 60)) + (m.text.length > 60 ? '…' : '') + '</div></div>' +
         '<span class="act-time">' + fmtTime(m.createdAt) + '</span></div>';
     }).join('') : '<div class="empty">아직 활동 기록이 없습니다.</div>';
