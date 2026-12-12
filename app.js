@@ -222,6 +222,7 @@
      v23: online=true여도 흔적이 1시간 넘게 없으면 '오래됨'으로 따로 적어,
           지금 움직이는 에이전트(재직 중·온라인)와 구분한다. 흔적이 아예 없으면 '기록 없음'. */
   function presenceOf(a) {
+    if (a && a.unknown) return { state: 'idle', label: '확인 중', short: '확인 중', ago: '', status: '' };
     var d = a && a.lastSeenAt ? toDate(a.lastSeenAt) : null;
     var age = d ? Date.now() - d.getTime() : null;
     var st = a && a.status ? String(a.status) : '';
@@ -1703,7 +1704,8 @@
     state.agents.forEach(function (a) { if (a.id === id) found = a; });
     if (found) return found;
     var m = AGENT_META[id] || AGENT_META.muse;
-    return { id: id, displayName: id === 'boss' ? '대장님' : (m.name || id), emoji: m.emoji, color: m.color, role: m.role, online: false };
+    /* agents 문서를 아직 못 읽은 상태 — '기록 없음'과 구분하려고 unknown 표시를 단다 */
+    return { id: id, displayName: id === 'boss' ? '대장님' : (m.name || id), emoji: m.emoji, color: m.color, role: m.role, online: false, unknown: true };
   }
   function onlineCount() {
     return state.agents.filter(function (a) { return presenceOf(a).state === 'active'; }).length;
