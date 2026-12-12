@@ -1211,3 +1211,18 @@ body.dim .cf-clear .cf-num{background:#31513d;color:#c9ead3}
   .pulse .pl-title{order:-2}
   .pulse .pl-jump{order:-1}
 }
+
+/* ── v23-7: 폰 폭 미세 조정 ──
+   · 수뇌 조직도는 400px 이하에서 1열로(2열이면 역할 글자가 3~4줄로 찢김)
+   · 필터 줄도 한 줄 가로 스크롤(지시함·완료·모두 읽음·나·받는 사람) */
+@media (max-width:400px){
+  .org-grid{grid-template-columns:1fr}
+  .chat-filter{
+    flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;
+    scrollbar-width:none;-ms-overflow-style:none;
+    -webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;
+    -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 16px),rgba(0,0,0,0) 100%);
+    mask-image:linear-gradient(90deg,#000 calc(100% - 16px),rgba(0,0,0,0) 100%);
+  }
+  .chat-filter::-webkit-scrollbar{display:none;width:0;height:0}
+}
