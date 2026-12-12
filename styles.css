@@ -1184,3 +1184,16 @@ body.dim .cf-clear .cf-num{background:#31513d;color:#c9ead3}
 }
 .msg.is-callout .msg-bubble{animation:calloutFlash 1.2s ease-out 2}
 @media (prefers-reduced-motion:reduce){.msg.is-callout .msg-bubble{animation:none}}
+
+/* ── v23-1: 480px 앱 폭에서도 상단 바가 한 줄로 깔끔하게 ──
+   아바타·브랜드는 그대로 두고, 긴급 중지는 '중지'로 줄이며 조작 버튼을 34px로 줄인다. */
+@media (max-width:560px){
+  .topbar-actions{gap:4px}
+  .stop-btn{padding:8px 9px;border-radius:12px;font-size:12.5px}
+  .stop-btn .stop-txt{display:none}
+  .stop-btn .stop-short{display:inline}
+  .round-btn{width:34px;height:34px;border-radius:11px;font-size:15px}
+  .server-pill{padding:8px 9px}
+  .brand-title{font-size:15.5px;letter-spacing:-.2px}
+  .mention-chip{padding:8px 9px}
+}
