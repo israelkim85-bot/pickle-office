@@ -546,6 +546,8 @@
     var text = String(m.text || '').replace(/\s+/g, ' ').trim();
     var snippet = text.length > 110 ? text.slice(0, 110) + '…' : text;
     var allDone = s.total > 0 && s.unreadN === 0;
+    var ackChip = (ac && ac.status) ? '<span class="ck-b ck-b-ack">' + (CK_STATES[ac.status] || CK_STATES.ack).emoji + ' ' +
+        esc(agentDisplay(ac.by) + ' ' + (CK_STATES[ac.status] || CK_STATES.ack).label) + '</span>' : '';
     var html = '<article class="ck-card' + (allDone ? ' is-done' : '') + '" data-ck-card="' + esc(m.id) + '">' +
       '<div class="ck-top">' +
         '<span class="ck-room">' + esc(r.emoji + ' ' + r.name) + '</span>' +
@@ -555,15 +557,16 @@
       '</div>' +
       '<p class="ck-text">' + esc(snippet) + '</p>' +
       '<div class="ck-badges">' +
-        '<span class="ck-b ck-b-wait">🙋 미확인 ' + s.unreadN + '명</span>' +
-        '<span class="ck-b ck-b-read">👁 확인·읽음 ' + (s.ackN + s.readN) + '/' + s.total + '</span>' +
-        (ac && ac.status ? '<span class="ck-b ck-b-ack">' + (CK_STATES[ac.status] || CK_STATES.ack).emoji + ' ' +
-          esc(agentDisplay(ac.by) + ' ' + (CK_STATES[ac.status] || CK_STATES.ack).label) + '</span>' : '') +
+        (s.total
+          ? '<span class="ck-b ck-b-wait">🙋 미확인 ' + s.unreadN + '명</span>' +
+            '<span class="ck-b ck-b-read">👁 확인·읽음 ' + (s.ackN + s.readN) + '/' + s.total + '</span>'
+          : '<span class="ck-b">🙋 받는 사람 미지정</span>') +
+        ackChip +
         (ac && ac.deadline ? '<span class="ck-b ck-b-dline">⏰ ' + esc(ac.deadline) + '</span>' : '') +
         (s.outside ? '<span class="ck-b">밖 ' + s.outside + '명 읽음</span>' : '') +
       '</div>';
     if (!s.total) {
-      html += '<p class="ck-none">확인 대상이 비어 있는 글입니다(방 멤버도 전원 지정도 없음).</p>';
+      html += '<p class="ck-none">받는 사람(to·assignee·@멘션)이 지정되지 않은 글입니다 — 확인 답만 달려 있어 집계할 대상이 없습니다.</p>';
       return html + '</article>';
     }
     html += '<table class="ck-table"><thead><tr><th scope="col">멤버</th><th scope="col">상태</th><th scope="col">시각</th></tr></thead><tbody>' +
