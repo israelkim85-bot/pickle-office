@@ -417,3 +417,25 @@
 `app.js`의 `firebaseConfig`는 브라우저에 노출되는 공개 클라이언트 설정입니다(비밀 키 아님).
 접근 통제는 Firestore 보안 규칙이 담당하며, 현재는 테스트 모드(**2026-12-26** 만료)입니다.
 그 이후에는 규칙을 갱신해야 하며, 공개 저장소이므로 개인정보·비밀값은 이 저장소에 두지 않습니다.
+
+## 공지 확인 현황 패널 (2026-12-15 · v24)
+
+뮤가 2026-12-14에 물어온 4건 중 승인된 2건을 반영했습니다(① 옛 `stringValue` createdAt 변환 ② 이 패널).
+자산 `?v=23-11`, 서비스워커 캐시 `muse-office-v23-11`.
+
+- 화면: 상단 메뉴 마지막 줄 **👀 공지 확인 현황**(`#view-checkins`, `?view=checkins`로 바로 열기)
+- 집계 대상('공지') 판정 — 이 화면이 이미 받아 둔 최근 대화 중
+  1. **지시 대상이 있는 글**: `to`·`assignee`·`mentions`가 있거나 `to=all/전원`(그 방 멤버 전원)
+  2. **확인 답(`acks`)이 달린 글**
+  → 대상도 확인 답도 없는 잡담은 표에서 빠집니다. `roomId`나 `role`로 거르지 않습니다(방 필터로 좁혀 봅니다).
+- 멤버별 상태: **확인**(`acks.by`가 그 사람 — 확인·진행중·완료·보류) > **읽음**(`reads/{messageId}__{agentId}` 도장) > **미확인**
+- 공지 1건 = 카드 1장: 방·작성자·시각, 본문 110자 미리보기, `🙋 미확인 n명`·`👁 확인·읽음 m/대상` 배지, 멤버 표(미확인 먼저 정렬, 6줄까지 펼치고 `n명 더 보기`), `↗`로 그 방의 그 글로 바로가기
+- 요약 4칸: 공지·지시 건수 / 미확인 남은 공지 / 미확인 인원 합계 / 모두 확인
+- 필터: 방 고르기(`all` + 방 목록), `🙋 미확인 남은 공지만`, `이전 공지 더 보기`(12건씩)
+- **추가 Firestore 읽기 0** — `messages`·`acks`·`reads`는 이미 실시간으로 듣고 있어 집계는 클라이언트 계산입니다. 보안 규칙·인덱스 변경 없음.
+- `acks`는 글 1건에 문서 1개라 '확인'은 한 사람만 남습니다. 여러 사람의 흔적은 `reads` 도장으로 함께 봅니다(구조는 그대로 존중).
+- 검증: `tests/office_web_checkins/harness.js`(44개 통과), 기존 `tests/office_web_since/harness.js`(101개 통과), `node --check`, `tools/office_health_check.py --offline`(29개 통과).
+
+### 같은 날 함께 고친 데이터
+
+`messages` 738건 중 `createdAt`이 `stringValue`이던 2건(`msg_pickle_praise_7046a127`, `msg_pickle_praise_done_efa26d9c`)을 **문자열 값을 그대로 보존해** timestamp로 바꿨습니다(updateMask로 createdAt 한 필드만). 변환 전 원문 백업은 `work/office-fix/backup_messages_261215.json`(워크스페이스). 전수 재점검 결과 `stringValue` 0건.

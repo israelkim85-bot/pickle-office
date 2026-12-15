@@ -92,6 +92,24 @@
   ];
   const ACK_LIMIT = 120;
 
+  /* ── v24: 공지별 확인 현황 집계 ──
+     · 공지 1건마다 '누가 확인했는지'를 표로 보여 주고 미확인자 수를 요약한다.
+     · 추가 읽기 0 — 이미 받아 둔 messages·acks·reads만으로 센다.
+     · acks는 글 1건에 문서 1개(마지막 확인 답)라 '확인'은 한 사람만 남는다.
+       여러 사람의 흔적은 reads(읽음 도장)로 함께 본다. */
+  const CK_DEFAULT = 12;    // 처음에 보여 주는 공지 수
+  const CK_STEP = 12;       // [이전 공지 더 보기] 한 번에 더 보는 수
+  const CK_ROWS = 6;        // 공지 1건에서 처음 펼치는 멤버 줄 수
+  const CK_STATES = {
+    ack:   { emoji: '👀', label: '확인',   cls: 'ack' },
+    doing: { emoji: '🛠️', label: '진행중', cls: 'doing' },
+    done:  { emoji: '✅', label: '완료',   cls: 'done' },
+    hold:  { emoji: '⏸️', label: '보류',   cls: 'hold' },
+    read:  { emoji: '👁', label: '읽음',   cls: 'read' },
+    '':    { emoji: '·',  label: '미확인', cls: 'none' }
+  };
+  const CK_RANK = { '': 0, read: 1, hold: 2, ack: 2, doing: 3, done: 4 };  // 표 정렬: 미확인 먼저
+
   /* ── v21: 읽음(reads) · 확인 답(acks 확장) · 반응(reactions) · 재직 상태 · 미답 경고 ──
      · reads/{messageId}__{agentId}      { messageId, by, at, updatedAt }
      · reactions/{messageId}__{key}__{agentId} { messageId, key, emoji, by, at, updatedAt }
@@ -180,6 +198,7 @@
     mentionCount: 0,
     mentionRooms: {},
     calloutId: null,
+    checkins: { room: 'all', waitOnly: false, limit: CK_DEFAULT, open: {} }, // v24 확인 현황 패널 상태
     status: 'connecting', // connecting | live | down
     listenState: 'idle',  // idle | live | paused | retry
     retryCount: 0,
@@ -459,6 +478,150 @@
     var n = 0;
     state.messages.forEach(function (m) { if (isLate(m)) n++; });
     return n;
+  }
+
+  /* ── v24: 공지별 확인 현황 집계 ──
+     '공지'로 세는 글 = 이 화면이 받아 둔 최근 글 중
+       (1) 지시 대상이 있는 글(to·assignee·@멘션, to가 all/전원이면 그 방 전원)
+       (2) 확인 답(acks)이 달린 글
+     처럼 '누군가 확인해야 하는 글'만. 대상도 확인 답도 없는 잡담은 표에서 뺀다.
+     멤버 상태 = 확인(acks를 남긴 사람·상태) > 읽음(reads 도장) > 미확인. */
+  function isNoticeMsg(m) {
+    if (!m || m.pending || !m.createdAt) return false;
+    if (!String(m.text || '').trim()) return false;
+    return hasTarget(m) || !!(state.acks[m.id] && state.acks[m.id].status);
+  }
+  function memberCheck(m, id) {
+    var ac = state.acks[m.id];
+    if (ac && ac.status && ac.by === id) return { key: ac.status, at: ac.at || null };
+    var at = (state.reads[m.id] || {})[id];
+    if (at) return { key: 'read', at: toDate(at) };
+    return { key: '', at: null };
+  }
+  /* 공지 1건의 멤버별 줄 + 요약(확인·읽음·미확인) */
+  function noticeRows(m) {
+    var expected = expectedReaders(m);
+    var rows = expected.map(function (id) {
+      var st = memberCheck(m, id);
+      return { id: id, key: st.key, at: st.at };
+    });
+    rows.sort(function (a, b) {
+      var d = (CK_RANK[a.key] || 0) - (CK_RANK[b.key] || 0);
+      if (d) return d;
+      return (a.at ? a.at.getTime() : 0) - (b.at ? b.at.getTime() : 0);
+    });
+    var ackN = 0, readN = 0, unreadN = 0;
+    rows.forEach(function (r) {
+      if (!r.key) unreadN++;
+      else if (r.key === 'read') readN++;
+      else ackN++;
+    });
+    var outside = readersOf(m.id).filter(function (id) { return expected.indexOf(id) < 0; }).length;
+    return { rows: rows, ackN: ackN, readN: readN, unreadN: unreadN, outside: outside, total: rows.length };
+  }
+  /* 방 필터를 적용한 공지 목록 — 최신 글이 먼저 */
+  function noticeList() {
+    var room = state.checkins.room;
+    return state.messages.filter(function (m) {
+      if (!isNoticeMsg(m)) return false;
+      if (room && room !== 'all' && m.roomId !== room) return false;
+      return true;
+    }).sort(function (a, b) { return b.createdAt.getTime() - a.createdAt.getTime(); });
+  }
+  function ckRowHTML(row) {
+    var a = agentOf(row.id);
+    var s = CK_STATES[row.key] || CK_STATES[''];
+    return '<tr class="ck-row ck-is-' + s.cls + '">' +
+      '<td class="ck-who"><span class="ck-av" style="background:' + esc(avBg(a)) + '">' + a.emoji + '</span>' +
+      '<span class="ck-name">' + esc(agentDisplay(row.id)) + '</span></td>' +
+      '<td class="ck-st"><span class="ck-pill ck-p-' + s.cls + '">' + s.emoji + ' ' + esc(s.label) + '</span></td>' +
+      '<td class="ck-at">' + (row.at ? esc(fmtShort(row.at)) : '—') + '</td></tr>';
+  }
+  function ckCardHTML(m, s) {
+    var r = roomInfo(m.roomId);
+    var ac = state.acks[m.id];
+    var open = !!state.checkins.open[m.id];
+    var rows = open ? s.rows : s.rows.slice(0, CK_ROWS);
+    var rest = s.rows.length - rows.length;
+    var text = String(m.text || '').replace(/\s+/g, ' ').trim();
+    var snippet = text.length > 110 ? text.slice(0, 110) + '…' : text;
+    var allDone = s.total > 0 && s.unreadN === 0;
+    var html = '<article class="ck-card' + (allDone ? ' is-done' : '') + '" data-ck-card="' + esc(m.id) + '">' +
+      '<div class="ck-top">' +
+        '<span class="ck-room">' + esc(r.emoji + ' ' + r.name) + '</span>' +
+        '<span class="ck-by">' + esc(agentDisplay(m.agent)) + '</span>' +
+        '<span class="ck-time">' + esc(fmtShort(m.createdAt)) + '</span>' +
+        '<button class="ck-jump" type="button" data-ck-jump="' + esc(m.id) + '" title="그 방에서 이 글 보기" aria-label="그 방에서 이 글 보기">↗</button>' +
+      '</div>' +
+      '<p class="ck-text">' + esc(snippet) + '</p>' +
+      '<div class="ck-badges">' +
+        '<span class="ck-b ck-b-wait">🙋 미확인 ' + s.unreadN + '명</span>' +
+        '<span class="ck-b ck-b-read">👁 확인·읽음 ' + (s.ackN + s.readN) + '/' + s.total + '</span>' +
+        (ac && ac.status ? '<span class="ck-b ck-b-ack">' + (CK_STATES[ac.status] || CK_STATES.ack).emoji + ' ' +
+          esc(agentDisplay(ac.by) + ' ' + (CK_STATES[ac.status] || CK_STATES.ack).label) + '</span>' : '') +
+        (ac && ac.deadline ? '<span class="ck-b ck-b-dline">⏰ ' + esc(ac.deadline) + '</span>' : '') +
+        (s.outside ? '<span class="ck-b">밖 ' + s.outside + '명 읽음</span>' : '') +
+      '</div>';
+    if (!s.total) {
+      html += '<p class="ck-none">확인 대상이 비어 있는 글입니다(방 멤버도 전원 지정도 없음).</p>';
+      return html + '</article>';
+    }
+    html += '<table class="ck-table"><thead><tr><th scope="col">멤버</th><th scope="col">상태</th><th scope="col">시각</th></tr></thead><tbody>' +
+      rows.map(ckRowHTML).join('') + '</tbody></table>';
+    if (rest > 0) html += '<button class="ck-more" type="button" data-ck-rows="' + esc(m.id) + '">' + rest + '명 더 보기</button>';
+    else if (open && s.rows.length > CK_ROWS) html += '<button class="ck-more" type="button" data-ck-rows="' + esc(m.id) + '">접기</button>';
+    return html + '</article>';
+  }
+  /* 확인 현황 패널 — 공지·지시별 확인 집계(방 필터 · 미확인만 보기) */
+  function renderCheckins() {
+    var box = $('#ckList');
+    if (!box) return;
+    var sel = $('#ckRoom');
+    if (sel) {
+      var opts = '<option value="all">모든 방</option>' + roomList().map(function (r) {
+        return '<option value="' + esc(r.id) + '">' + esc((r.emoji || '💬') + ' ' + (r.name || r.id)) + '</option>';
+      }).join('');
+      if (sel.innerHTML !== opts) sel.innerHTML = opts;
+      sel.value = state.checkins.room || 'all';
+    }
+    var waitBtn = $('#ckWaitOnly');
+    if (waitBtn) {
+      waitBtn.classList.toggle('is-on', !!state.checkins.waitOnly);
+      waitBtn.setAttribute('aria-pressed', state.checkins.waitOnly ? 'true' : 'false');
+    }
+    var all = noticeList().map(function (m) { return { m: m, s: noticeRows(m) }; });
+    var totalN = all.length;
+    var waitN = 0, doneN = 0, unreadSum = 0;
+    all.forEach(function (x) {
+      if (x.s.unreadN > 0) waitN++;
+      else if (x.s.total > 0) doneN++;
+      unreadSum += x.s.unreadN;
+    });
+    var grid = $('#ckStatGrid');
+    if (grid) {
+      grid.innerHTML = [
+        { n: String(totalN), l: '공지·지시' },
+        { n: String(waitN), l: '미확인 남은 공지' },
+        { n: String(unreadSum), l: '미확인 인원 합계' },
+        { n: String(doneN), l: '모두 확인' }
+      ].map(function (x) {
+        return '<div class="stat"><b>' + esc(x.n) + '</b><span>' + esc(x.l) + '</span></div>';
+      }).join('');
+    }
+    var shown = state.checkins.waitOnly ? all.filter(function (x) { return x.s.unreadN > 0; }) : all;
+    var page = shown.slice(0, state.checkins.limit);
+    box.innerHTML = page.length
+      ? page.map(function (x) { return ckCardHTML(x.m, x.s); }).join('')
+      : '<div class="ck-empty"><strong>' + (state.checkins.waitOnly ? '미확인 남은 공지가 없습니다' : '집계할 공지가 없습니다') + '</strong>' +
+        (state.checkins.waitOnly ? '모든 공지의 대상 멤버가 확인하거나 읽었습니다.' : '지시 대상(to·assignee·@멘션)이 있는 글이나 확인 답이 달린 글이 아직 없습니다.') + '</div>';
+    var more = $('#ckMore');
+    if (more) more.hidden = shown.length <= state.checkins.limit;
+    var hint = $('#ckHint');
+    if (hint) {
+      hint.textContent = shown.length
+        ? '공지 ' + shown.length + '건 중 ' + page.length + '건 표시 · 표는 미확인 멤버부터 나옵니다'
+        : '';
+    }
   }
 
   /* @멘션 고르기 팝업 — 수뇌 먼저, 여러 명 고를 수 있다 */
@@ -1247,6 +1410,7 @@
       ok();
       if (state.view === 'meeting') renderChat();
       renderDashboard();
+      if (state.view === 'checkins') renderCheckins();
     }, fail);
 
     /* v21 — 읽음 도장(reads)과 이모지 반응(reactions). 좁은 limit 두 개만 듣는다. */
@@ -1265,6 +1429,7 @@
       ok();
       if (state.view === 'meeting') renderChat();
       renderDashboard();
+      if (state.view === 'checkins') renderCheckins();
     }, fail);
 
     db.collection('reactions').orderBy('updatedAt', 'desc').limit(REACT_LIMIT).onSnapshot(function (snap) {
@@ -1283,6 +1448,7 @@
       bumpBudget('read', snap.size);
       ok();
       if (state.view === 'meeting') renderChat();
+      if (state.view === 'checkins') renderCheckins();
     }, fail);
 
     db.collection('memos').orderBy('createdAt', 'desc').limit(60).onSnapshot(function (snap) {
@@ -1547,6 +1713,7 @@
       }
       markLive();
       renderChat(); renderDashboard(); renderSubtabs(); saveMsgCache();
+      if (state.view === 'checkins') renderCheckins();
       listenNew();
     }).catch(function (err) {
       console.error('messages load error', err);
@@ -1577,6 +1744,7 @@
       }
       if (n) {
         renderChat(); renderDashboard(); renderSubtabs(); saveMsgCache();
+        if (state.view === 'checkins') renderCheckins();
         notifyNew(list);
       }
       if (n > 0 && list.length >= MSG_BATCH) {
@@ -2648,6 +2816,7 @@
     if (view === 'db') { ensureArchive(); renderArchive(); }
     if (view === 'agents' || view === 'map') { renderAgents(); renderFloor(); }
     if (view === 'limits') renderBudget();
+    if (view === 'checkins') renderCheckins();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -2951,6 +3120,41 @@
       insertCall(b.getAttribute('data-call'));
     });
 
+    /* v24 — 확인 현황 패널: 방 고르기 · 미확인만 · 멤버 줄 펼치기 · 글로 바로가기 */
+    var ckRoom = $('#ckRoom');
+    if (ckRoom) ckRoom.addEventListener('change', function () {
+      state.checkins.room = ckRoom.value || 'all';
+      state.checkins.limit = CK_DEFAULT;
+      state.checkins.open = {};
+      renderCheckins();
+    });
+    var ckWait = $('#ckWaitOnly');
+    if (ckWait) ckWait.addEventListener('click', function () {
+      state.checkins.waitOnly = !state.checkins.waitOnly;
+      state.checkins.limit = CK_DEFAULT;
+      renderCheckins();
+    });
+    var ckMoreBtn = $('#ckMore');
+    if (ckMoreBtn) ckMoreBtn.addEventListener('click', function () {
+      state.checkins.limit += CK_STEP;
+      renderCheckins();
+    });
+    var ckList = $('#ckList');
+    if (ckList) ckList.addEventListener('click', function (e) {
+      var rb = e.target.closest('[data-ck-rows]');
+      if (rb) {
+        var rid = rb.getAttribute('data-ck-rows');
+        state.checkins.open[rid] = state.checkins.open[rid] ? 0 : 1;
+        renderCheckins();
+        return;
+      }
+      var jb = e.target.closest('[data-ck-jump]');
+      if (jb) {
+        var m = findMsg(jb.getAttribute('data-ck-jump'));
+        if (m) focusMessage(m); else toast('그 글을 화면 창에서 찾지 못했습니다.');
+      }
+    });
+
     var quick = ['@all 출근 보고 부탁합니다', '@all 오늘 현황 정리해서 보고', '잠시 10분 쉬어 갑시다', '@all 작업 우선순위 확인'];
     $('#quickRow').innerHTML = quick.map(function (q) {
       return '<button type="button" class="quick-chip">' + esc(q) + '</button>';
@@ -3172,6 +3376,7 @@
     renderDashboard(); renderCalendar(); renderLimits(); renderArchive(); renderMemos();
     renderBudget(); renderMentionChip(); renderReplyBar(); renderPulse(); renderToRow();
     renderPresence(); renderMentionPicks(); updateComposerHint(); renderCallRow(); renderStopBanner();
+    renderCheckins();
     if (initFirebase()) { listen(); touchPresence(); } else { toast('Firebase를 불러오지 못했습니다.'); }
 
     window.addEventListener('online', function () {
@@ -3254,6 +3459,16 @@
         var m = null;
         state.messages.forEach(function (x) { if (x.id === id) m = x; });
         return m ? msgTargets(m) : null;
+      },
+      checkins: function () {
+        var all = noticeList().map(function (m) { var s = noticeRows(m); return { id: m.id, room: m.roomId, unreadN: s.unreadN, ackN: s.ackN, readN: s.readN, total: s.total, rows: s.rows.map(function (r) { return r.id + ':' + (r.key || 'none'); }) }; });
+        return { room: state.checkins.room, waitOnly: state.checkins.waitOnly, limit: state.checkins.limit, notices: all };
+      },
+      noticeOf: function (id) {
+        var m = findMsg(id);
+        if (!m) return null;
+        var s = noticeRows(m);
+        return { isNotice: isNoticeMsg(m), total: s.total, unreadN: s.unreadN, ackN: s.ackN, readN: s.readN, rows: s.rows.map(function (r) { return r.id + ':' + (r.key || 'none'); }) };
       }
     };
 
@@ -3267,7 +3482,7 @@
         showView('meeting');
       }
       var view = q.get('view');
-      if (view && ['meeting', 'map', 'dashboard', 'calendar', 'limits', 'db', 'agents', 'memos'].indexOf(view) >= 0) showView(view);
+      if (view && ['meeting', 'map', 'dashboard', 'calendar', 'limits', 'db', 'agents', 'memos', 'checkins'].indexOf(view) >= 0) showView(view);
     } catch (e) { /* 구형 브라우저 */ }
   }
 
