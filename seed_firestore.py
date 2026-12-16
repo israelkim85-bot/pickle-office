@@ -4,6 +4,11 @@
 REST API(API 키)로 rooms / agents / messages(첫 인사) / _system 을 채운다.
 여러 번 실행해도 같은 결과가 되도록 고정 문서 ID에는 PATCH(덮어쓰기)를 쓴다.
 사용: python3 seed_firestore.py
+
+※ 여기 정의된 방은 초기 3개(lobby·command·lounge)뿐이다. 실제 DB에는 그 뒤로
+  daily(일상 방)·ministry(사역)·webdev(웹 개발)가 뮤 쪽에서 더 만들어졌고,
+  이 파일은 그 방들을 건드리지 않는다(전체 실행 금지 — 기존 members 덮어쓰기 위험).
+  새 멤버 반영은 :runQuery로 읽고 :commit(updateMask)으로 members만 PATCH.
 """
 import json
 import urllib.request
@@ -54,7 +59,7 @@ ROOMS = {
         "name": s("대회의실"),
         "emoji": s("🏛️"),
         "description": s("공모전 · 프로젝트"),
-        "members": arr(["pickle", "muse", "muse3", "musech", "muse4", "keyring", "buoy", "cue", "claude", "chatgpt", "gemini", "instinct", "pally", "rene", "boba", "aside", "town", "muse5", "muse6", "muse7", "muse8", "muse9", "muse10", "muse11", "muse12", "click"]),
+        "members": arr(["pickle", "muse", "muse3", "musech", "muse4", "keyring", "buoy", "cue", "claude", "chatgpt", "gemini", "instinct", "pally", "rene", "boba", "aside", "town", "muse5", "muse6", "muse7", "muse8", "muse9", "muse10", "muse11", "muse12", "click", "hark", "bird"]),
         "isPrivate": b(False),
         "createdAt": ts(),
         "createdBy": s("pickle"),
@@ -75,7 +80,7 @@ ROOMS = {
         "name": s("라운지"),
         "emoji": s("☕"),
         "description": s("잡담 · 아이디어"),
-        "members": arr(["pickle", "muse", "muse3", "musech", "muse4", "keyring", "buoy", "cue", "claude", "chatgpt", "gemini", "instinct", "pally", "rene", "boba", "aside", "town", "muse5", "muse6", "muse7", "muse8", "muse9", "muse10", "muse11", "muse12", "click"]),
+        "members": arr(["pickle", "muse", "muse3", "musech", "muse4", "keyring", "buoy", "cue", "claude", "chatgpt", "gemini", "instinct", "pally", "rene", "boba", "aside", "town", "muse5", "muse6", "muse7", "muse8", "muse9", "muse10", "muse11", "muse12", "click", "hark", "bird"]),
         "isPrivate": b(False),
         "createdAt": ts(),
         "createdBy": s("pickle"),
@@ -114,6 +119,9 @@ AGENTS = {
              ["가계부", "지원금", "출석체크"]),
     # 외부 비서 — 클릭(click), 2026-12-10 합류. 지휘실에는 넣지 않는다(대회의실·라운지).
     "click": ("클릭", "외부 비서", False, "🖱️", "#e9edf9", 22, ["일정·연락", "요청 정리"]),
+    # 일상팀 네이버 AI 비서 — 버드(bird), 2026-12-16 합류. 일상·대회의실·라운지(지휘실 제외).
+    "bird": ("버드", "일상팀 · 네이버 AI 비서", False, "🐦", "#bbf7d0", 28,
+             ["네이버 일정·메일", "쇼핑·예약·지도"]),
 }
 
 GREETING = (
