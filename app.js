@@ -42,7 +42,7 @@
     boba:    { emoji: '🎵', color: '#fef9c3', name: '보바',      role: '게임 BGM' },
     aside:   { emoji: '🌐', color: '#f3e8ff', name: '어',        role: '브라우저 자동화' },
     town:    { emoji: '📺', color: '#fee2e2', name: '타운',      role: '유튜브 업로드' },
-    click:   { emoji: '🖱️', color: '#e9edf9', name: '클릭',      role: '외부 비서' },
+    click:   { emoji: '🖱️', color: '#e9edf9', name: '클릭',      role: '일상팀 · 메멘토 AI 비서' },
     /* 버드(bird) — 네이버 AI 비서, 2026-12-16 합류. 일상팀 소속(일상·대회의실·라운지).
        색은 아이콘 배경(싱그러운 그린) 기준. 지시안 #dcfce7은 챗(chatgpt)과 같은 값이라
        아바타 색 기준 정리(v23-10) 규칙에 따라 한 단계 진한 그린 #bbf7d0을 쓴다(ΔE76 14.2). */

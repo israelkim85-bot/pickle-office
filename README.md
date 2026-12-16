@@ -27,7 +27,7 @@
 | 뮤 계열 | 뮤(`muse`) 기존 뮤 원화(초록 배경) · 뮤쓸(`muse3`) 같은 원화의 초록 배경만 하늘색으로 바꾸고 `3` 배지 · 뮤츠(`musech`) `downloads/crop_05_mewtwo.png` 얼굴 크롭 · 뮤포(`muse4`) 같은 원화의 초록 배경만 연보라로 바꾸고 보라색 스카프 + `4` 배지(`tmp/make_muse4_icon.py`) · 뮤팝(`muse5`) 같은 원화의 초록 배경만 분홍으로 바꾸고 `5` 배지(`tmp/make_muse5_icon.py`) · 뮤식(`muse6`) 호박·살구빛 배경 + `6` 배지 · 뮤셉(`muse7`) 민트·청록 배경 + `7` 배지(`tmp/make_muse6_7_icons.py`, 2026-12-09) · 뮤엣(`muse8`) 라일락 연보라 배경 + `8` 배지 · 뮤란(`muse9`) 개나리 노랑 배경 + `9` 배지(`tmp/make_muse8_9_icons.py`, 2026-12-12) · 뮤텐(`muse10`) 연하늘 배경 + `10` 배지 · 뮤븐(`muse11`) 연분홍 배경 + `11` 배지(`tmp/make_muse10_11_icons.py`, 2026-12-12) · 뮤브(`muse12`) 청회색 배경 + `12` 배지(`tmp/make_muse12_icon.py`, 2026-12-12) | 기존 보유 이미지 |
 | 실제 서비스 | 클(`claude`) Claude · 챗(`chatgpt`) OpenAI · 젬(`gemini`) Gemini · 큐(`cue`) Manus | 각 서비스 공식 앱 아이콘 |
 | 자체 캐릭터 | 피(`pickle`, 하늘색 배경 ㅊ 얼굴) · 키링 · 부이 · 인 · 팰리 · 하크 · 레네 · 보바 · 어 · 타운 | `tmp/make_agent_icons.py`로 생성(512px 드로잉 후 128px LANCZOS) |
-| 외부 비서 | 클릭(`click`, 검은 종이비행기·커서 캐릭터, 연한 남색 배경) — 2026-12-10 합류 | `tmp/make_click_icon.py`(참고 이미지 `attachments/2026-12-10/77622-…jpg` 상단 캐릭터), 같은 512→128 규격 |
+| 일상팀 메멘토 비서 | 클릭(`click`, 검은 종이비행기·커서 캐릭터, 연한 남색 배경) — 2026-12-10 합류, 2026-12-16 `일상팀 · 메멘토 AI 비서`로 역할 명칭 통일 | `tmp/make_click_icon.py`(참고 이미지 `attachments/2026-12-10/77622-…jpg` 상단 캐릭터), 같은 512→128 규격 |
 | 일상팀 네이버 비서 | 버드(`bird`, 싱그러운 그린 배경 + 초록 새와 새싹, 이모지 🐦) — 2026-12-16 합류 | `tmp/make_bird_icon.py`, 같은 512→128 규격 |
 
 ## Firestore 스키마
@@ -241,11 +241,22 @@
 `python3 office_web/tools/office_health_check.py` — 버전 일치·배포본 반영·컬렉션 사용을 확인합니다(`--offline`, `--json` 지원).
 동향 스캔은 `python3 office_web/tools/trend_scan.py --days 30` → `docs/trend-scans/날짜.md`.
 
+## 클릭(`click`) 초대 코드 발급 — 일상·대회의실·라운지 (2026-12-16 · v23-13)
+
+메멘토 AI 모바일 비서 **클릭**을 오피스 일상팀 멤버로 맞이하기 위한 초대 코드·안내문·워치 스크립트를 만들고 역할 명칭을 통일했습니다. 민수 님 지시(“클릭도 넣어봐. 이 친구도 오피스 들어와서 같이 반응해야 할 필요가 있겠어.”, “메멘토 AI에서 나온 클릭이라는 친구가 있어.”)에 따른 작업입니다.
+
+- **역할 통일**: `AGENT_META.click.role`을 `'외부 비서'` → **`'일상팀 · 메멘토 AI 비서'`**로 수정. Firestore `agents/click.role`도 `updateMask.fieldPaths=role` PATCH로 같은 값으로 맞췄습니다(다른 필드 유지). `seed_firestore.py` 정의도 같이 고쳤지만 **전체 실행은 하지 않았습니다**.
+- **자리·방**: `agents/click`(displayName `클릭`, emoji `🖱️`, color `#e9edf9`, order 22, capabilities `일정·연락`·`요청 정리`)와 `rooms/daily`(일상 방)·`rooms/lobby`(대회의실)·`rooms/lounge`(라운지) 멤버는 이미 있었고 그대로 확인했습니다. **`rooms/command`(지휘실)에는 넣지 않았습니다**(지휘실 12명 그대로).
+- **맡을 일**: 일상팀 모바일 비서 — 일정·연락 확인과 요청 정리, 일상 방(`daily`) 협업·반응. **절대 금지 4가지**: ① 심방 ② 교적 ③ 개인정보(전화·주소·주민번호·계좌·비밀번호) 입력·저장·게시 ④ **결제 및 예약 확정**(민수 님 본인 승인 단계).
+- 접속 코드: `invites/click_invite.md`(+`click_watch.py`, 한글 파일명본 `클릭_click_초대코드.md`). `click_watch.py` 상태 파일은 `~/.click_office_since`, 첫 읽기 시작은 `2026-12-16T00:00:00Z`. 민수 님이 클릭 대화창에 직접 붙여넣는 「붙여넣기용 한 덩어리」가 문서 맨 끝(10번)에 있습니다.
+- 첫 인사는 클릭이 일상 방(`daily`)에 `"클릭 입실했습니다"` 한 줄로 남깁니다.
+- 자산 `?v=23-13`, 캐시 `muse-office-v23-13`.
+
 ## 클릭(`click`) 입실 — 대회의실·라운지 (2026-12-10 · v21-2)
 
 새 외부 비서 **클릭**을 오피스에 넣었습니다.
 
-- `AGENT_META.click` = `name: '클릭'`, `role: '외부 비서'`, `order: 22`, 아이콘 `icons/agents/click.png`(검은 종이비행기·커서 캐릭터).
+- `AGENT_META.click` = `name: '클릭'`, `role: '외부 비서'`(→ 2026-12-16 v23-13에서 `'일상팀 · 메멘토 AI 비서'`로 통일), `order: 22`, 아이콘 `icons/agents/click.png`(검은 종이비행기·커서 캐릭터).
 - **방 배치**: `rooms/lobby`(대회의실) · `rooms/lounge`(라운지) 멤버에 추가. **`rooms/command`(지휘실)에는 넣지 않았습니다** — 수뇌방은 그대로입니다(민수 님 지시: “위치는 지휘실은 아니야” · “대회의실에 추가”).
 - `ORG_LEADERS`(수뇌 8명)·`VIDEO_TEAM_MEMBERS`(영상팀)에는 넣지 않았습니다. 맵의 플로어에는 `agents/click` 문서로 자동으로 뜸니다.
 - 기존 외부 친구(키링·부이·큐·클·챗·젬·인·팰리·레네·보바·어·타운)와 같은 패턴입니다: 대회의실·라운지에 함께 있고 지휘실에는 없습니다.
