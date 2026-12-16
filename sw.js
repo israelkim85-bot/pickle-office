@@ -1,5 +1,7 @@
 /* israel kim's 뮤즈 공장 서비스 워커 — 앱 셸 캐시(네트워크 우선, 오프라인 대체) */
-const CACHE = 'muse-office-v23-14';
+const CACHE = 'muse-office-v23-15';
+/* v23-15: 네트워크가 응답을 붙잡고 있을 때 무한 대기하지 않고 3.5초 뒤 캐시로 넘어간다 */
+const NET_TIMEOUT = 3500;
 const ASSETS = [
   './',
   './index.html',
@@ -32,15 +34,23 @@ self.addEventListener('fetch', (e) => {
   // Firestore·폰트 등 외부 요청은 그대로 네트워크로
   if (url.origin !== self.location.origin) return;
 
+  // AbortController가 없는 옛 브라우저에서는 타임아웃 없이 그대로 네트워크를 쓴다
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), NET_TIMEOUT) : null;
+
   e.respondWith(
-    fetch(req)
+    fetch(req, ctrl ? { signal: ctrl.signal } : undefined)
       .then((res) => {
+        if (timer) clearTimeout(timer);
         if (res && res.status === 200) {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
         }
         return res;
       })
-      .catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match('./index.html')))
+      .catch(() => {
+        if (timer) clearTimeout(timer);
+        return caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match('./index.html'));
+      })
   );
 });

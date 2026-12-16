@@ -1331,6 +1331,11 @@
       if (typeof firebase === 'undefined') throw new Error('SDK 미로드');
       firebase.initializeApp(firebaseConfig);
       db = firebase.firestore();
+      /* v23-15: 모바일·프록시·불안정 망에서 WebChannel 스트림이 끊길 때
+         Long-Polling으로 자동 전환되게 한다(다른 설정은 건드리지 않음). */
+      try {
+        db.settings({ experimentalAutoDetectLongPolling: true, merge: true });
+      } catch (e) { /* 이미 설정을 쓴 뒤여도 앱은 그대로 뜨게 */ }
       try {
         db.enablePersistence({ synchronizeTabs: true }).catch(function () {});
       } catch (e) { /* 사파리 사설모드 등 */ }
@@ -1543,6 +1548,7 @@
 
   var msgSince = null;        // Date — 마지막으로 읽은 글 시각
   var unsubMessages = null;   // 실시간 수신 해지 함수
+  var msgSnapAt = 0;          // 마지막으로 실시간 창이 스냅샷을 받은 시각(v23-15)
   var checkBusy = false;
   var debugLog = [];
 
@@ -1747,6 +1753,7 @@
       bumpBudget('read', Math.max(1, list.length));
       var n = mergeMessages(list);
       markLive();
+      msgSnapAt = Date.now();
       if (!base && msgSince) {
         // 처음 열었을 때 비어 있던 방 — 첫 글이 오면 창을 since 기준으로 다시 연다
         listenNew();
@@ -1756,11 +1763,18 @@
         if (state.view === 'checkins') renderCheckins();
         notifyNew(list);
       }
-      if (n > 0 && list.length >= MSG_BATCH) {
-        // 한 묶음이 꽉 찼고 새 글이 있었다면 더 남아 있을 수 있다 → 이어 받고 창을 새로 연다
+      /* v23-15: 창(100건)이 꽉 차면 그 뒤 새 글은 이 창으로 들어오지 않는다(옛 100건에 묶임).
+         새 글이 있었거나(n>0) 기준 시각이 이미 창보다 앞서 있으면 이어 받고 창을 새로 연다.
+         msgSince가 base와 같고 새 글이 없으면 다시 구독하지 않는다(무한 루프 방지). */
+      if (list.length >= MSG_BATCH && (n > 0 || (msgSince && (!base || msgSince.getTime() > base.getTime())))) {
         safeCatchUp(MSG_BATCH).then(function (m) {
-          if (m < 0) return; // 다른 확인이 이미 이어 받고 있다
-          renderChat(); renderDashboard(); renderSubtabs(); saveMsgCache(); listenNew();
+          renderChat(); renderDashboard(); renderSubtabs(); saveMsgCache();
+          if (m < 0) {
+            // 다른 확인이 이미 이어 받고 있다 → 그 확인이 since를 옮긴 뒤 창을 새로 연다
+            setTimeout(function () { if (db && !document.hidden) listenNew(); }, 2000);
+            return;
+          }
+          listenNew();
         }).catch(function () { /* 다음 확인 때 다시 시도 */ });
       }
     }, function (err) {
@@ -1824,26 +1838,50 @@
   }
   function resumeLive() {
     if (!db || !navigator.onLine) return;
-    if (state.listenState === 'paused' || !unsubMessages) listenNew();
-    checkNew(true);
+    /* v23-15: 순서 고정 — 먼저 since 이후를 확인해 msgSince를 최신으로 올린 뒤,
+       그 기준으로 실시간 창을 연다. (예전에는 둘을 동시에 불러
+       listenNew가 옛 msgSince로 붙어 새 글이 실시간으로 들어오지 않았다.) */
+    checkNew(true, function (n) {
+      if (!db || !navigator.onLine) return;
+      /* 화면을 비웠던 동안 실시간 창이 멈춰 있었으면(스냅샷 60초 이상 없음) 새 기준으로 다시 연다.
+         새 글을 이어 받았을 때(n>0)도 창을 새 since로 옮겨 옛 창에 묶이지 않게 한다. */
+      var stale = !msgSnapAt || (Date.now() - msgSnapAt > 60000);
+      if (state.listenState === 'paused' || !unsubMessages || n > 0 || stale) listenNew();
+    });
   }
 
-  /* '확인' 버튼·화면 복귀 시 — 전체가 아니라 since 이후만 확인 */
-  function checkNew(silent) {
-    if (!db) { if (!silent) toast('AI 서버에 연결되지 않았습니다.'); return; }
-    if (checkBusy) return;
+  /* '확인' 버튼·화면 복귀 시 — 전체가 아니라 since 이후만 확인.
+     onDone(n)으로 완료를 알린다(n<0: 이미 확인 중, null: 실패). Promise도 돌려준다. */
+  function checkNew(silent, onDone) {
+    if (typeof silent === 'function') { onDone = silent; silent = true; }
+    function finish(n) {
+      if (typeof onDone === 'function') { try { onDone(n); } catch (e) { /* 무시 */ } }
+      return Promise.resolve(n);
+    }
+    if (!db) {
+      if (!silent) toast('AI 서버에 연결되지 않았습니다.');
+      return finish(null);
+    }
+    if (checkBusy) {
+      if (!silent) toast('이미 확인 중입니다.');
+      return finish(-1);
+    }
     checkBusy = true;
-    safeCatchUp(MSG_BATCH).then(function (n) {
+    return safeCatchUp(MSG_BATCH).then(function (n) {
       checkBusy = false;
       markLive();
       renderChat(); renderDashboard(); renderSubtabs(); saveMsgCache();
-      if (n < 0) { if (!silent) toast('이미 확인 중입니다.'); return; }
+      if (n < 0) { if (!silent) toast('이미 확인 중입니다.'); return finish(-1); }
       if (n > 0) toast('새 글 ' + n + '건을 확인했습니다.');
       else if (!silent) toast('새 글 없음');
+      return finish(n);
     }).catch(function (err) {
       checkBusy = false;
       console.error('check error', err);
       if (!silent) toast('확인 실패: ' + ((err && err.code) || '네트워크 확인'));
+      /* 조용한 확인이 네트워크 오류로 실패하면 '대기 중/연결 끊김'에서 멈추지 않게 재연결을 예약한다 */
+      if (silent) scheduleReconnect(err);
+      return finish(null);
     });
   }
 

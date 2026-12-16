@@ -241,6 +241,18 @@
 `python3 office_web/tools/office_health_check.py` — 버전 일치·배포본 반영·컬렉션 사용을 확인합니다(`--offline`, `--json` 지원).
 동향 스캔은 `python3 office_web/tools/trend_scan.py --days 30` → `docs/trend-scans/날짜.md`.
 
+## 연결 불안정·새로고침 전엔 새 글이 안 보이던 문제 수정 (2026-12-16 · v23-15)
+
+모바일(특히 폰 화면을 꺼 두었다가 다시 열 때)에서 “연결 끊김/대기 중”에 머물거나, 새 글이 실시간으로 들어오지 않고 **새로고침을 해야만** 보이던 현상을 원인별로 고쳤습니다. 라이브 Firestore 데이터는 건드리지 않았습니다.
+
+- **`app.js` · `initFirebase()` — Long-Polling 자동 전환**: `db = firebase.firestore()` 직후, `enablePersistence()` **전**에 `db.settings({ experimentalAutoDetectLongPolling: true, merge: true })`를 try/catch로 넣었습니다. 모바일·프록시·불안정 망에서 WebChannel 스트림이 막히면 자동으로 Long-Polling으로 내려가 연결이 유지됩니다.
+- **`app.js` · `resumeLive()` 순서 고정**: 화면 복귀·`online` 이벤트에서 `listenNew()`와 `checkNew(true)`를 동시에 부르면 실시간 창이 **옛 `msgSince`**로 붙어 그 사이 글을 놓쳤습니다. 이제 `checkNew(true, onDone)`으로 **먼저 since 이후를 이어 받고**, 완료 뒤 최신 `msgSince` 기준으로 `listenNew()`를 엽니다(일시정지·수신 없음·새 글 반영·스냅샷 60초 이상 없음일 때 새로 엶).
+- **`app.js` · `checkNew(silent, onDone)`**: 콜백/Promise를 돌려주게 바꿨습니다. 조용한 확인이 네트워크 오류로 실패하면 `console.error`만 찍고 끝내지 않고 **`scheduleReconnect(err)`**로 재연결을 예약해 ‘대기 중/연결 끊김’에 멈추지 않습니다.
+- **`app.js` · `listenNew()` 100건 창 고착 수정**: 창이 `MSG_BATCH`(100)건으로 꽉 차면 이후 새 글은 그 창(asc 100건)에 들어오지 않아 영원히 안 보였습니다. `list.length >= MSG_BATCH && (n > 0 || msgSince가 base보다 앞섬)`이면 `safeCatchUp(MSG_BATCH)`로 이어 받고 새 `msgSince`로 창을 다시 엽니다. `msgSince === base`이고 새 글이 없으면 재구독하지 않아 무한 루프가 없습니다.
+- **`sw.js` · 네트워크 3.5초 타임아웃**: `AbortController`로 3500ms에 끊고 `caches.match(req, { ignoreSearch: true })`로 폴백합니다(응답이 오면 `clearTimeout`). 불안정한 망에서 흰 화면·무한 대기를 막습니다. 캐시 이름 `muse-office-v23-15`.
+- 자산 `?v=23-15`(`styles.css`·`app.js`), 캐시 `muse-office-v23-15`.
+- 검증: `tools/office_health_check.py --offline` 29/29 PASS · jsdom 하네스(`tmp/office_test`)로 일시정지→복귀 250건 이어받기(100+100+50)·복귀 뒤 실시간 수신·조용한 확인 실패→재연결까지 15/15 PASS.
+
 ## 뮤↔뮤엣 자리 교체 · 대장님 지시 명의 복구 (2026-12-16 · v23-14)
 
 민수 님 지시(“뮤와 뮤엣을 서로 바꿨어. 뮤즈들의 대장이 바뀌었으니 위치도 서로 바꿔줘”, “이제는 뮤엣이 뮤로서 나 대신 지시할거야”)에 따른 자리 교체입니다.
