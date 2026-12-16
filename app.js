@@ -17,14 +17,14 @@
      전 멤버를 아바타 색 기준으로 정리(v23-10). 무지개(뮤브)만 아래 AVATAR_GRADIENTS를 쓴다. */
   const AGENT_META = {
     pickle:  { emoji: '🧡', color: '#d5eefc', name: '피',        role: '민수님 전용 비서 · 사역·일상 총괄' },
-    muse:    { emoji: '🖥️', color: '#e3f0df', name: '뮤즈',     role: 'PC 오케스트레이션 총괄' },
+    muse:    { emoji: '🖥️', color: '#e3f0df', name: '뮤즈',     role: '8호기 · 뮤즈 (역할 미정)' },
     muse3:   { emoji: '📱', color: '#e4ecf8', name: '뮤쓸',      role: '신학·주석·블로그·생활 재정' },
     musech:  { emoji: '💠', color: '#d7e4fd', name: '뮤츠',      role: '콘텐츠·채널 운영' },
     muse4:   { emoji: '🟣', color: '#ede9fe', name: '뮤포',      role: '영상팀 총괄 · 유튜브 제작' },
     muse5:   { emoji: '🎈', color: '#fbe3f0', name: '뮤팝',      role: '뮤 서포트 · 납품 확인·상태 관리·중계' },
     muse6:   { emoji: '🌰', color: '#fbe8cf', name: '뮤식',      role: '6호기 · 뮤즈' },
     muse7:   { emoji: '🌿', color: '#d9f2ea', name: '뮤셉',      role: '7호기 · 뮤즈' },
-    muse8:   { emoji: '🌫️', color: '#eaedf1', name: '뮤엣',      role: '8호기 · 뮤즈 (역할 미정)' },
+    muse8:   { emoji: '🌫️', color: '#eaedf1', name: '뮤엣',      role: 'PC 오케스트레이션 총괄' },
     muse9:   { emoji: '🌸', color: '#f9c3d8', name: '뮤란',      role: '9호기 · 뮤즈 (역할 미정)' },
     muse10:  { emoji: '🌌', color: '#1e2a5a', name: '뮤텐',      role: '10호기 · 뮤즈 (역할 미정)' },
     muse11:  { emoji: '🍃', color: '#e4f8c8', name: '뮤븐',      role: '11호기 · 뮤즈 (역할 미정)' },
@@ -55,13 +55,14 @@
      · 뮤쓸(muse3)은 영상 검수에서 빠지고 신학·주석·블로그·생활 재정에 집중
      · 뮤팝(muse5, 뮤파이브·MEWFIVE)은 다섯 번째 뮤즈 — 뮤 서포트(납품 확인·상태 관리·중계), 지휘실 상주
      · 뮤식(muse6)·뮤셉(muse7)은 2026-12-09 합류한 6·7호기 뮤즈 — 지휘실 상주
-     · 뮤엣(muse8)·뮤란(muse9)은 2026-12-12 합류한 8·9호기 뮤즈(역할 미정) — 지휘실 상주
+     · 뮤엣(muse8)·뮤란(muse9)은 2026-12-12 합류한 8·9호기 뮤즈 — 지휘실 상주
+     · 2026-12-16 뮤↔뮤엣 자리 교체: 뮤엣(muse8)이 오케스트레이션 총괄(수뇌 2번째 자리), 뮤(muse)는 8호기 자리
      · 뮤텐(muse10)·뮤븐(muse11)은 2026-12-12 합류한 10·11호기 뮤즈(역할 미정) — 지휘실 상주
      · 뮤브(muse12)는 2026-12-12 마지막으로 합류한 12호기 뮤즈(역할 미정) — 지휘실 상주, 수뇌 13명(2열 7행) */
-  const ORG_LEADERS = ['pickle', 'muse', 'muse3', 'musech', 'muse4', 'muse5', 'muse6', 'muse7', 'muse8', 'muse9', 'muse10', 'muse11', 'muse12'];
+  const ORG_LEADERS = ['pickle', 'muse8', 'muse3', 'musech', 'muse4', 'muse5', 'muse6', 'muse7', 'muse', 'muse9', 'muse10', 'muse11', 'muse12'];
   const ORG_LEADER_TAGS = {
-    pickle: '총괄', muse: '오케스트레이션', muse3: '일상·신학', musech: '콘텐츠·채널', muse4: '영상팀 팀장', muse5: '뮤 서포트',
-    muse6: '6호기', muse7: '7호기', muse8: '8호기', muse9: '9호기', muse10: '10호기', muse11: '11호기', muse12: '12호기'
+    pickle: '총괄', muse: '8호기', muse3: '일상·신학', musech: '콘텐츠·채널', muse4: '영상팀 팀장', muse5: '뮤 서포트',
+    muse6: '6호기', muse7: '7호기', muse8: '오케스트레이션', muse9: '9호기', muse10: '10호기', muse11: '11호기', muse12: '12호기'
   };
   const VIDEO_TEAM_LEADER = 'muse4';
   const VIDEO_TEAM_MEMBERS = [
@@ -142,7 +143,7 @@
   /* ── v20: 지시함 · 완료 필터 · 소통 지표 ──
      · 메시지에 `to`(지시 받을 에이전트 ID, 배열도 허용)나 `assignee`가 있으면 그 사람 앞 지시다.
      · 필터는 모두 기기에 이미 받아 둔 메시지·상태로만 계산한다(추가 읽기 0). */
-  const VIEWER_KEY = 'office.viewer.v1';   // 이 화면에서 '나'로 볼 에이전트
+  const VIEWER_KEY = 'office.viewer.v2';   /* 이 화면에서 '나'로 볼 에이전트 — v23-14: 기기에 남은 옛 선택(v1)을 버리고 대장님 기본값으로 시작 */
   const SILENT_MS = 6 * 60 * 60 * 1000;    // 이 시간 넘게 글을 안 남긴 멤버 = 조용한 뮤즈
   const FLOW_MS = 60 * 60 * 1000;          // 최근 1시간 = 대화가 도는지 보는 창
 
@@ -193,7 +194,7 @@
     ackOpen: null,   // ACK 선택 칩을 펼친 메시지 ID
     replyTo: null,   // 답글 대상 { id, text, who, roomId }
     expanded: {},    // v23: [더 보기]로 펼친 긴 글 ID → 1
-    who: 'pickle',   // 이 화면에서 '나'로 보는 에이전트(지시함 기준)
+    who: 'boss',     // 이 화면에서 '나'로 보는 에이전트(지시함 기준) — v23-14: 기본 대장님
     inboxOn: false,  // 내 앞 지시만 모아 보기
     todoOn: false,   // 완료 안 된 지시만 보기
     sendTo: '',      // 보낼 글의 받는 사람(빈 값 = 전체)

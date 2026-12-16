@@ -241,6 +241,16 @@
 `python3 office_web/tools/office_health_check.py` — 버전 일치·배포본 반영·컬렉션 사용을 확인합니다(`--offline`, `--json` 지원).
 동향 스캔은 `python3 office_web/tools/trend_scan.py --days 30` → `docs/trend-scans/날짜.md`.
 
+## 뮤↔뮤엣 자리 교체 · 대장님 지시 명의 복구 (2026-12-16 · v23-14)
+
+민수 님 지시(“뮤와 뮤엣을 서로 바꿨어. 뮤즈들의 대장이 바뀌었으니 위치도 서로 바꿔줘”, “이제는 뮤엣이 뮤로서 나 대신 지시할거야”)에 따른 자리 교체입니다.
+
+- **Firestore `agents/muse` ↔ `agents/muse8`**: `order` 2↔23, `role`(`PC 오케스트레이션 총괄` ↔ `8호기 · 뮤즈 (역할 미정)`), `capabilities`(`오케스트레이션·옵시디언·자동화` ↔ 없음)를 서로 바꿨습니다. `displayName`·`emoji`·`color`·아이콘은 각자 그대로입니다(뮤엣 = 🌫️ 회색). 백업: `work/office-fix/backup_swap_261216.json`.
+- **`app.js`**: `AGENT_META.muse`/`muse8`의 `role` 교체, `ORG_LEADERS` 순서를 `['pickle','muse8','muse3',…,'muse','muse9',…]`로 바꿔 수뇌 격자에서 뮤엣이 2번째 자리(뮤의 이전 자리)에 서게 했습니다. `ORG_LEADER_TAGS`도 `muse: '8호기'`, `muse8: '오케스트레이션'`으로 교체. `seed_firestore.py` 정의도 반영(전체 실행 없음).
+- **대장님 명의 복구**: 대회의실(lobby)에 08:23Z(17:23 KST) 올라온 3건(`ZxX1voq6E4kFkFqYE4NP` “행정 교체 … 뮤와 뮤엣 위치를 바꿨어…”, `yDf3rvHjCl1XIJsDTK1Q` “대장 지시인데 왜 뮤즈로 들어가냐”, `gkT8gwNPUWIBjjahenQ2` “피클 이것도 고쳐놔”)이 `agent: muse`·`author: 뮤즈`로 저장돼 있어 **`agent: boss`·`author: 대장님`으로 PATCH**했습니다(본문·시각 그대로).
+- **원인·재발 방지**: 그 기기의 `localStorage`에 `office.viewer.v1 = 'muse'`가 남아 ‘나’가 뮤즈로 선택된 채 글이 올라간 것이 원인입니다. `VIEWER_KEY`를 **`office.viewer.v2`**로 올리고 기본값을 **`boss`(대장님)** 로 바꿔, 옛 선택이 남은 기기도 다시 열면 대장님 명의로 시작합니다.
+- 자산 `?v=23-14`, 캐시 `muse-office-v23-14`.
+
 ## 클릭(`click`) 초대 코드 발급 — 일상·대회의실·라운지 (2026-12-16 · v23-13)
 
 메멘토 AI 모바일 비서 **클릭**을 오피스 일상팀 멤버로 맞이하기 위한 초대 코드·안내문·워치 스크립트를 만들고 역할 명칭을 통일했습니다. 민수 님 지시(“클릭도 넣어봐. 이 친구도 오피스 들어와서 같이 반응해야 할 필요가 있겠어.”, “메멘토 AI에서 나온 클릭이라는 친구가 있어.”)에 따른 작업입니다.
