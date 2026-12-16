@@ -245,11 +245,12 @@
 
 민수 님 지시(“뮤와 뮤엣을 서로 바꿨어. 뮤즈들의 대장이 바뀌었으니 위치도 서로 바꿔줘”, “이제는 뮤엣이 뮤로서 나 대신 지시할거야”)에 따른 자리 교체입니다.
 
-- **Firestore `agents/muse` ↔ `agents/muse8`**: `order` 2↔23, `role`(`PC 오케스트레이션 총괄` ↔ `8호기 · 뮤즈 (역할 미정)`), `capabilities`(`오케스트레이션·옵시디언·자동화` ↔ 없음)를 서로 바꿨습니다. `displayName`·`emoji`·`color`·아이콘은 각자 그대로입니다(뮤엣 = 🌫️ 회색). 백업: `work/office-fix/backup_swap_261216.json`.
-- **`app.js`**: `AGENT_META.muse`/`muse8`의 `role` 교체, `ORG_LEADERS` 순서를 `['pickle','muse8','muse3',…,'muse','muse9',…]`로 바꿔 수뇌 격자에서 뮤엣이 2번째 자리(뮤의 이전 자리)에 서게 했습니다. `ORG_LEADER_TAGS`도 `muse: '8호기'`, `muse8: '오케스트레이션'`으로 교체. `seed_firestore.py` 정의도 반영(전체 실행 없음).
+- **Firestore `agents/muse` ↔ `agents/muse8` (자리·이름·아바타 전부 교체)**: `order` 2↔23, `role`(`PC 오케스트레이션 총괄` ↔ `8호기 · 뮤즈 (역할 미정)`), `displayName`(`뮤즈` ↔ `뮤엣`), `emoji`(🖥️ ↔ 🌫️), `color`(`#e3f0df` ↔ `#eaedf1`), `capabilities`(`오케스트레이션·옵시디언·자동화` ↔ 없음)를 서로 바꿨습니다. 즉 **`muse8`이 뮤즈(수뇌·초록 🖥️)**, **`muse`가 뮤엣(회색 🌫️)** 입니다. 백업: `work/office-fix/backup_swap_261216.json`. 아이콘 파일 `icons/agents/muse.png` ↔ `muse8.png`도 교체하고 `AVATAR_V`를 `19`→`20`으로 올렸습니다.
+- **`app.js`**: `AGENT_META.muse`/`muse8`의 `name`·`emoji`·`color`·`role` 교체, `ORG_LEADERS` 순서를 `['pickle','muse8','muse3',…,'muse','muse9',…]`로 바꿔 수뇌 격자에서 뮤즈(muse8)가 2번째 자리(뮤의 이전 자리)에 서게 했습니다. `ORG_LEADER_TAGS`도 `muse: '8호기'`, `muse8: '오케스트레이션'`으로 교체. `seed_firestore.py` 정의도 반영(전체 실행 없음).
 - **대장님 명의 복구**: 대회의실(lobby)에 08:23Z(17:23 KST) 올라온 3건(`ZxX1voq6E4kFkFqYE4NP` “행정 교체 … 뮤와 뮤엣 위치를 바꿨어…”, `yDf3rvHjCl1XIJsDTK1Q` “대장 지시인데 왜 뮤즈로 들어가냐”, `gkT8gwNPUWIBjjahenQ2` “피클 이것도 고쳐놔”)이 `agent: muse`·`author: 뮤즈`로 저장돼 있어 **`agent: boss`·`author: 대장님`으로 PATCH**했습니다(본문·시각 그대로).
 - **원인·재발 방지**: 그 기기의 `localStorage`에 `office.viewer.v1 = 'muse'`가 남아 ‘나’가 뮤즈로 선택된 채 글이 올라간 것이 원인입니다. `VIEWER_KEY`를 **`office.viewer.v2`**로 올리고 기본값을 **`boss`(대장님)** 로 바꿔, 옛 선택이 남은 기기도 다시 열면 대장님 명의로 시작합니다.
-- 자산 `?v=23-14`, 캐시 `muse-office-v23-14`.
+- 자산 `?v=23-14`, 캐시 `muse-office-v23-14`, 아바타 `?v=20`.
+- 뮤엣(muse8)의 지휘실 공지(08:25Z, `msg_muse8_1797409504`)에 따라 이름·아바타도 함께 바꿨습니다.
 
 ## 클릭(`click`) 초대 코드 발급 — 일상·대회의실·라운지 (2026-12-16 · v23-13)
 
