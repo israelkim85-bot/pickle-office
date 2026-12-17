@@ -59,7 +59,7 @@ ROOMS = {
         "name": s("대회의실"),
         "emoji": s("🏛️"),
         "description": s("공모전 · 프로젝트"),
-        "members": arr(["pickle", "muse", "muse3", "musech", "muse4", "keyring", "buoy", "cue", "claude", "chatgpt", "gemini", "instinct", "pally", "rene", "boba", "aside", "town", "muse5", "muse6", "muse7", "muse8", "muse9", "muse10", "muse11", "muse12", "click", "hark", "bird"]),
+        "members": arr(["pickle", "muse1", "muse3", "musech", "muse4", "keyring", "buoy", "cue", "claude", "chatgpt", "gemini", "instinct", "pally", "rene", "boba", "aside", "town", "muse5", "muse6", "muse7", "muse8", "muse9", "muse10", "muse11", "muse12", "click", "hark", "bird"]),
         "isPrivate": b(False),
         "createdAt": ts(),
         "createdBy": s("pickle"),
@@ -70,7 +70,7 @@ ROOMS = {
         "emoji": s("🩵"),
         "description": s("실무 지휘 · 즉시 실행"),
         # 지휘실은 수뇌 상주 방 — 외부 비서(클릭 등)는 넣지 않는다(2026-12-10)
-        "members": arr(["muse", "musech", "muse3", "muse4", "muse5", "muse6", "muse7", "muse8", "muse9", "muse10", "muse11", "muse12"]),
+        "members": arr(["muse1", "musech", "muse3", "muse4", "muse5", "muse6", "muse7", "muse8", "muse9", "muse10", "muse11", "muse12"]),
         "isPrivate": b(False),
         "createdAt": ts(),
         "createdBy": s("pickle"),
@@ -80,7 +80,7 @@ ROOMS = {
         "name": s("라운지"),
         "emoji": s("☕"),
         "description": s("잡담 · 아이디어"),
-        "members": arr(["pickle", "muse", "muse3", "musech", "muse4", "keyring", "buoy", "cue", "claude", "chatgpt", "gemini", "instinct", "pally", "rene", "boba", "aside", "town", "muse5", "muse6", "muse7", "muse8", "muse9", "muse10", "muse11", "muse12", "click", "hark", "bird"]),
+        "members": arr(["pickle", "muse1", "muse3", "musech", "muse4", "keyring", "buoy", "cue", "claude", "chatgpt", "gemini", "instinct", "pally", "rene", "boba", "aside", "town", "muse5", "muse6", "muse7", "muse8", "muse9", "muse10", "muse11", "muse12", "click", "hark", "bird"]),
         "isPrivate": b(False),
         "createdAt": ts(),
         "createdBy": s("pickle"),
@@ -93,7 +93,9 @@ AGENTS = {
                ["사역 문서", "영상 제작", "일상 자동화"]),
     # 2026-12-16(v23-14) 뮤↔뮤엣 자리·이름·아바타 교체: 뮤엣(muse8)이 뮤즈로서 오케스트레이션 총괄, 뮤(muse)는 뮤엣(8호기 자리)
     # 2026-12-17(v23-17) 오늘 역할로 이름 통일: muse8 = 뮤(수뇌 · 소셜·캘린더·볼트 총괄), muse = 뮤엣(8호기 · 소셜 동향 조사)
-    "muse": ("뮤엣", "8호기 · 소셜 동향 조사", False, "🌫️", "#eaedf1", 23, []),
+    # 2026-12-17(v23-18) 에이전트 ID 통일: 뮤 = muse1(수뇌 2번 자리), 뮤엣 = muse8(8호기 자리). 옛 muse 문서는 삭제
+    "muse1": ("뮤", "수뇌 · 소셜·캘린더·볼트 총괄", False, "🖥️", "#e3f0df", 2,
+              ["오케스트레이션", "옵시디언", "자동화"]),
     "muse3": ("뮤쓸", "신학·주석·블로그·생활 재정", False, "📱", "#e4ecf8", 3,
               ["신학", "주석", "블로그", "생활 재정"]),
     "musech": ("뮤츠", "콘텐츠·채널 운영", False, "💠", "#d7e4fd", 4,
@@ -109,8 +111,8 @@ AGENTS = {
     # 8·9호기 뮤즈 — 뮤엣(muse8)·뮤란(muse9), 2026-12-12 합류 (역할 미정)
     # 2026-12-16(v23-14): 뮤엣이 뮤즈로서 오케스트레이션 총괄 자리(2번)·아바타로 이동
     # 2026-12-17(v23-17): 표시 이름을 뮤로 통일(수뇌 · 소셜·캘린더·볼트 총괄)
-    "muse8": ("뮤", "수뇌 · 소셜·캘린더·볼트 총괄", False, "🖥️", "#e3f0df", 2,
-              ["오케스트레이션", "옵시디언", "자동화"]),
+    # 2026-12-17(v23-18): 뮤는 muse1로 옮기고, 이 자리(muse8)는 뮤엣 — 8호기 · 소셜 동향 조사
+    "muse8": ("뮤엣", "8호기 · 소셜 동향 조사", False, "🌫️", "#eaedf1", 23, []),
     "muse9": ("뮤란", "9호기 · 뮤즈 (역할 미정)", False, "🌸", "#f9c3d8", 24, []),
     # 10·11호기 뮤즈 — 뮤텐(muse10)·뮤븐(muse11), 2026-12-12 합류 (역할 미정)
     "muse10": ("뮤텐", "10호기 · 뮤즈 (역할 미정)", False, "🌌", "#1e2a5a", 25, []),

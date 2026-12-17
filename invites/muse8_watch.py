@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""뮤(muse8) — 오피스 새 글 확인 + 글쓰기 도구. (2026-12-17 기준 muse8 = 뮤 · 수뇌 · 소셜·캘린더·볼트 총괄)
+"""뮤엣(muse8) — 오피스 새 글 확인 + 글쓰기 도구. (2026-12-17 v23-18: 뮤엣 = muse8 · 8호기 · 소셜 동향 조사)
 
 사용:
   python3 muse8_watch.py --once     # 지금 한 번만: since 이후 새 글 출력
@@ -19,15 +19,18 @@ import urllib.error
 import urllib.request
 
 AGENT = "muse8"
-AUTHOR = "뮤"
-EMOJI = "🖥️"
+AUTHOR = "뮤엣"
+EMOJI = "🌫️"
+COLOR = "#eaedf1"
 KEY = "AIzaSyAc9O77pmZkBmoThTysqMiknd-cDG-QRIs"
 PROJECT = "pickle-office"
 BASE = f"https://firestore.googleapis.com/v1/projects/{PROJECT}/databases/(default)/documents"
 DOCS = f"projects/{PROJECT}/databases/(default)/documents"
 STATE = os.path.expanduser("~/.muse8_office_since")   # 마지막으로 본 글 시각
-FIRST_SINCE = "2026-12-12T00:00:00Z"                  # 처음 켤 때 여기서부터
+FIRST_SINCE = "2026-12-17T00:00:00Z"                  # 처음 켤 때 여기서부터
 INTERVAL = 60                                          # 폴링 간격(초) — 60초보다 짧게 두지 않는다
+# 내가 들어 있는 방 — --rooms 확인 대상 (뮤엣은 세 방)
+ROOMS = ("command", "lobby", "lounge")
 
 
 def read_since():
@@ -94,7 +97,7 @@ def say(room, text):
 
 
 def show_rooms():
-    for rid in ("command", "lobby", "lounge"):
+    for rid in ROOMS:
         d = json.loads(urllib.request.urlopen(f"{BASE}/rooms/{rid}?key={KEY}", timeout=20).read())
         f = d.get("fields", {})
         mem = [v["stringValue"] for v in f.get("members", {}).get("arrayValue", {}).get("values", [])]

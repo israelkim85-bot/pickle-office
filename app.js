@@ -17,14 +17,14 @@
      전 멤버를 아바타 색 기준으로 정리(v23-10). 무지개(뮤브)만 아래 AVATAR_GRADIENTS를 쓴다. */
   const AGENT_META = {
     pickle:  { emoji: '🧡', color: '#d5eefc', name: '피',        role: '민수님 전용 비서 · 사역·일상 총괄' },
-    muse:    { emoji: '🌫️', color: '#eaedf1', name: '뮤엣',     role: '8호기 · 소셜 동향 조사' },
+    muse1:   { emoji: '🖥️', color: '#e3f0df', name: '뮤',        role: '수뇌 · 소셜·캘린더·볼트 총괄' },
     muse3:   { emoji: '📱', color: '#e4ecf8', name: '뮤쓸',      role: '신학·주석·블로그·생활 재정' },
     musech:  { emoji: '💠', color: '#d7e4fd', name: '뮤츠',      role: '콘텐츠·채널 운영' },
     muse4:   { emoji: '🟣', color: '#ede9fe', name: '뮤포',      role: '영상팀 총괄 · 유튜브 제작' },
     muse5:   { emoji: '🎈', color: '#fbe3f0', name: '뮤팝',      role: '뮤 서포트 · 납품 확인·상태 관리·중계' },
     muse6:   { emoji: '🌰', color: '#fbe8cf', name: '뮤직',      role: '6호기 · 뮤즈' },
     muse7:   { emoji: '🌿', color: '#d9f2ea', name: '뮤셉',      role: '7호기 · 뮤즈' },
-    muse8:   { emoji: '🖥️', color: '#e3f0df', name: '뮤',       role: '수뇌 · 소셜·캘린더·볼트 총괄' },
+    muse8:   { emoji: '🌫️', color: '#eaedf1', name: '뮤엣',     role: '8호기 · 소셜 동향 조사' },
     muse9:   { emoji: '🌸', color: '#f9c3d8', name: '뮤란',      role: '9호기 · 뮤즈 (역할 미정)' },
     muse10:  { emoji: '🌌', color: '#1e2a5a', name: '뮤텐',      role: '10호기 · 뮤즈 (역할 미정)' },
     muse11:  { emoji: '🍃', color: '#e4f8c8', name: '뮤븐',      role: '11호기 · 뮤즈 (역할 미정)' },
@@ -59,12 +59,13 @@
      · 2026-12-16(v23-14) 뮤↔뮤엣 자리 교체: 뮤엣(muse8, 표시 이름 뮤즈·🖥️)이 오케스트레이션 총괄(수뇌 2번째 자리),
        뮤(muse, 표시 이름 뮤엣·🌫️)는 8호기 자리 — 이름·아바타·역할·순서를 서로 바꿈
      · 2026-12-17(v23-17) 오늘 역할로 이름 통일: muse8 = 뮤(수뇌 · 소셜·캘린더·볼트 총괄), muse = 뮤엣(8호기 · 소셜 동향 조사)
+     · 2026-12-17(v23-18) 에이전트 ID 통일: 뮤 = muse1(수뇌 2번째 자리), 뮤엣 = muse8(8호기 자리) — 옛 muse 문서는 삭제
      · 뮤텐(muse10)·뮤븐(muse11)은 2026-12-12 합류한 10·11호기 뮤즈(역할 미정) — 지휘실 상주
      · 뮤브(muse12)는 2026-12-12 마지막으로 합류한 12호기 뮤즈(역할 미정) — 지휘실 상주, 수뇌 13명(2열 7행) */
-  const ORG_LEADERS = ['pickle', 'muse8', 'muse3', 'musech', 'muse4', 'muse5', 'muse6', 'muse7', 'muse', 'muse9', 'muse10', 'muse11', 'muse12'];
+  const ORG_LEADERS = ['pickle', 'muse1', 'muse3', 'musech', 'muse4', 'muse5', 'muse6', 'muse7', 'muse8', 'muse9', 'muse10', 'muse11', 'muse12'];
   const ORG_LEADER_TAGS = {
-    pickle: '총괄', muse: '8호기 · 소셜조사', muse3: '일상·신학', musech: '콘텐츠·채널', muse4: '영상팀 팀장', muse5: '뮤 서포트',
-    muse6: '6호기', muse7: '7호기', muse8: '수뇌 총괄', muse9: '9호기', muse10: '10호기', muse11: '11호기', muse12: '12호기'
+    pickle: '총괄', muse1: '수뇌 총괄', muse3: '일상·신학', musech: '콘텐츠·채널', muse4: '영상팀 팀장', muse5: '뮤 서포트',
+    muse6: '6호기', muse7: '7호기', muse8: '8호기 · 소셜조사', muse9: '9호기', muse10: '10호기', muse11: '11호기', muse12: '12호기'
   };
   const VIDEO_TEAM_LEADER = 'muse4';
   const VIDEO_TEAM_MEMBERS = [
@@ -229,7 +230,7 @@
   const pad = function (n) { return (n < 10 ? '0' : '') + n; };
 
   /* 에이전트 아이콘 아바타 — 아이콘 이미지를 깔고, 로드 실패 시 기존 이모지가 그대로 보인다 */
-  const AVATAR_V = '20';   // v23-14: 뮤(muse)↔뮤엣(muse8) 아바타 파일 교체
+  const AVATAR_V = '21';   // v23-18: muse1·muse8 아바타 파일 이름 통일(muse.png 제거)
   function avatarSrc(id) { return 'icons/agents/' + encodeURIComponent(id) + '.png?v=' + AVATAR_V; }
   /* 아바타 바탕색 — 문서 색을 쓰되, 아이콘이 무지개인 멤버(뮤브)는 그라디언트로 덮는다.
      Firestore agents/{id}.color는 hex 하나로 남겨 옛 툴·파서가 깨지지 않게 하고,
@@ -1567,7 +1568,7 @@
     return {
       id: doc.id,
       roomId: d.roomId || 'lobby',
-      agent: d.agent || 'muse',
+      agent: d.agent || 'pickle',
       author: d.author || '',
       text: d.text || '',
       type: d.type || 'text',
@@ -1607,7 +1608,7 @@
       obj.messages.forEach(function (m) {
         var d = toDate(m.t);
         if (!m || !m.id || !d) return;
-        list.push({ id: m.id, roomId: m.roomId || 'lobby', agent: m.agent || 'muse', author: m.author || '', text: m.text || '', type: m.type || 'text', replyTo: m.replyTo || '', replyText: m.replyText || '', replyWho: m.replyWho || '', to: m.to || '', assignee: m.assignee || '', mentions: normTargets(m.mentions), createdAt: d });
+        list.push({ id: m.id, roomId: m.roomId || 'lobby', agent: m.agent || 'pickle', author: m.author || '', text: m.text || '', type: m.type || 'text', replyTo: m.replyTo || '', replyText: m.replyText || '', replyWho: m.replyWho || '', to: m.to || '', assignee: m.assignee || '', mentions: normTargets(m.mentions), createdAt: d });
       });
       if (!list.length) return false;
       list.sort(byCreatedAt);
@@ -1932,13 +1933,17 @@
   }
 
   /* ── 공용 렌더 ── */
+  /* 옛 ID 별칭 — 2026-12-17(v23-18) ID 통일 전에 agent: 'muse'로 저장된 글도
+     화면에서 깨지지 않게 뮤(muse1)로 풀어서 읽는다(글의 author가 있으면 그 이름이 우선). */
+  const AGENT_ALIAS = { muse: 'muse1' };
   function agentOf(id) {
+    var aid = AGENT_ALIAS[id] || id;
     var found = null;
-    state.agents.forEach(function (a) { if (a.id === id) found = a; });
+    state.agents.forEach(function (a) { if (a.id === aid) found = a; });
     if (found) return found;
-    var m = AGENT_META[id] || AGENT_META.muse;
+    var m = AGENT_META[aid] || { emoji: '💬', color: '#e6e9f7', name: aid, role: '' };
     /* agents 문서를 아직 못 읽은 상태 — '기록 없음'과 구분하려고 unknown 표시를 단다 */
-    return { id: id, displayName: id === 'boss' ? '대장님' : (m.name || id), emoji: m.emoji, color: m.color, role: m.role, online: false, unknown: true };
+    return { id: aid, displayName: aid === 'boss' ? '대장님' : (m.name || aid), emoji: m.emoji, color: m.color, role: m.role, online: false, unknown: true };
   }
   function onlineCount() {
     return state.agents.filter(function (a) { return presenceOf(a).state === 'active'; }).length;

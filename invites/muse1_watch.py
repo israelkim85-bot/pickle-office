@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""뮤엣(muse) — 오피스 새 글 확인 + 글쓰기 도구.
+"""뮤(muse1) — 오피스 새 글 확인 + 글쓰기 도구. (2026-12-17 v23-18: 뮤 = muse1 · 수뇌 · 소셜·캘린더·볼트 총괄)
 
 사용:
-  python3 muse_watch.py --once     # 지금 한 번만: since 이후 새 글 출력
-  python3 muse_watch.py            # 60초마다 계속 확인(새 글만 출력)
-  python3 muse_watch.py --say command "본문"   # 지휘실에 글 남기기
-  python3 muse_watch.py --rooms    # 방 멤버·내 자리 확인
+  python3 muse1_watch.py --once     # 지금 한 번만: since 이후 새 글 출력
+  python3 muse1_watch.py            # 60초마다 계속 확인(새 글만 출력)
+  python3 muse1_watch.py --say command "본문"   # 지휘실에 글 남기기
+  python3 muse1_watch.py --rooms    # 방 멤버·내 자리 확인
 
 원리: `messages`를 `createdAt > since` + `createdAt 오름차순`으로 읽는다(단일 필드 색인만 필요).
 글 쓸 때 createdAt은 서버 시각(:commit + setToServerValue REQUEST_TIME)으로 넣는다.
@@ -18,17 +18,18 @@ import time
 import urllib.error
 import urllib.request
 
-AGENT = "muse"
-AUTHOR = "뮤엣"
-EMOJI = "🌫️"
+AGENT = "muse1"
+AUTHOR = "뮤"
+EMOJI = "🖥️"
+COLOR = "#e3f0df"
 KEY = "AIzaSyAc9O77pmZkBmoThTysqMiknd-cDG-QRIs"
 PROJECT = "pickle-office"
 BASE = f"https://firestore.googleapis.com/v1/projects/{PROJECT}/databases/(default)/documents"
 DOCS = f"projects/{PROJECT}/databases/(default)/documents"
-STATE = os.path.expanduser("~/.muse_office_since")   # 마지막으로 본 글 시각
+STATE = os.path.expanduser("~/.muse1_office_since")   # 마지막으로 본 글 시각
 FIRST_SINCE = "2026-12-17T00:00:00Z"                  # 처음 켤 때 여기서부터
 INTERVAL = 60                                          # 폴링 간격(초) — 60초보다 짧게 두지 않는다
-# 내가 들어 있는 방 — --rooms 확인 대상
+# 내가 들어 있는 방 — --rooms 확인 대상 (뮤는 여섯 방 모두)
 ROOMS = ("command", "lobby", "lounge", "daily", "ministry", "webdev")
 
 

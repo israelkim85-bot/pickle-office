@@ -88,6 +88,31 @@ def check_v23_features() -> None:
     add("서비스워커 캐시가 v23이다", "muse-office-v23" in sw)
 
 
+def check_v23_18_ids() -> None:
+    """v23-18 에이전트 ID 통일: 뮤 = muse1, 뮤엣 = muse8 (옛 muse 제거).
+    ID가 다시 어긋나면 이 점검이 잡는다."""
+    app = read(ROOT / "app.js")
+    icons = ROOT / "icons" / "agents"
+    invites = ROOT / "invites"
+    add("app.js AGENT_META에 muse1(뮤)이 있다", "muse1:" in app and "수뇌 · 소셜·캘린더·볼트 총괄" in app)
+    add("app.js AGENT_META에 muse8(뮤엣)이 있다", "8호기 · 소셜 동향 조사" in app)
+    add("app.js AGENT_META에 옛 muse 키가 없다", re.search(r"^\s*muse:\s*\{", app, re.M) is None)
+    add("ORG_LEADERS가 muse1·muse8을 쓴다", "'muse1', 'muse3'" in app and "'muse7', 'muse8'" in app)
+    add("ORG_LEADERS에 옛 'muse'가 없다", "'muse'" not in re.search(r"const ORG_LEADERS = \[[^\]]*\]", app).group(0))
+    add("옛 muse 글 별칭 폴백이 있다", "AGENT_ALIAS" in app and "muse: 'muse1'" in app)
+    add("아이콘 muse1.png·muse8.png가 있다", (icons / "muse1.png").exists() and (icons / "muse8.png").exists())
+    add("아이콘 muse.png는 없다", not (icons / "muse.png").exists())
+    add("초대 파일 muse1·muse8(+watch)이 있다",
+        all((invites / f).exists() for f in ("muse1_invite.md", "muse1_watch.py", "muse8_invite.md", "muse8_watch.py")))
+    add("옛 초대 파일 muse_invite·muse_watch는 없다",
+        not (invites / "muse_invite.md").exists() and not (invites / "muse_watch.py").exists())
+    if (invites / "muse1_watch.py").exists() and (invites / "muse8_watch.py").exists():
+        w1 = read(invites / "muse1_watch.py")
+        w8 = read(invites / "muse8_watch.py")
+        add("muse1_watch.py가 AGENT=muse1·저장 파일을 쓴다", 'AGENT = "muse1"' in w1 and ".muse1_office_since" in w1)
+        add("muse8_watch.py가 AGENT=muse8·저장 파일을 쓴다", 'AGENT = "muse8"' in w8 and ".muse8_office_since" in w8)
+
+
 def check_site() -> None:
     try:
         req = urllib.request.Request(SITE, headers={"User-Agent": "muse-office-health/1.0"})
@@ -132,6 +157,7 @@ def main() -> int:
     check_local_versions()
     check_v22_features()
     check_v23_features()
+    check_v23_18_ids()
     check_recent_changes()
     if not args.offline:
         check_site()
