@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""뮤엣(muse8) — 오피스 새 글 확인 + 글쓰기 도구.
+"""뮤(muse8) — 오피스 새 글 확인 + 글쓰기 도구. (2026-12-17 기준 muse8 = 뮤 · 수뇌 · 소셜·캘린더·볼트 총괄)
 
 사용:
   python3 muse8_watch.py --once     # 지금 한 번만: since 이후 새 글 출력
@@ -19,8 +19,8 @@ import urllib.error
 import urllib.request
 
 AGENT = "muse8"
-AUTHOR = "뮤엣"
-EMOJI = "🪻"
+AUTHOR = "뮤"
+EMOJI = "🖥️"
 KEY = "AIzaSyAc9O77pmZkBmoThTysqMiknd-cDG-QRIs"
 PROJECT = "pickle-office"
 BASE = f"https://firestore.googleapis.com/v1/projects/{PROJECT}/databases/(default)/documents"

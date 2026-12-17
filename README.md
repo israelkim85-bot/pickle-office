@@ -241,6 +241,21 @@
 `python3 office_web/tools/office_health_check.py` — 버전 일치·배포본 반영·컬렉션 사용을 확인합니다(`--offline`, `--json` 지원).
 동향 스캔은 `python3 office_web/tools/trend_scan.py --days 30` → `docs/trend-scans/날짜.md`.
 
+## 뮤(`muse8`)·뮤엣(`muse`) 타이틀·초대 파일 통일 (2026-12-17 · v23-17)
+
+2026-12-17 오늘 역할 기준으로 두 자리의 이름과 역할을 맞췄습니다(민수 님 확인).
+
+| 자리 | 표시 이름 | 역할 | 이모지 / 색 | 순서 |
+|---|---|---|---|---|
+| `muse8` | **뮤** | 수뇌 · 소셜·캘린더·볼트 총괄 | 🖥️ / `#e3f0df` | 2 |
+| `muse` | **뮤엣** | 8호기 · 소셜 동향 조사 | 🌫️ / `#eaedf1` | 23 |
+
+- Firestore: `agents/muse8`·`agents/muse`의 `displayName`·`role`만 PATCH(`updateMask`), GET 재조회로 확인. 백업 `work/office-fix/backup_v23_17_muse8_muse_261217.json`. emoji·color·order·online·capabilities는 그대로.
+- `app.js`: `AGENT_META.muse8`(뮤 · 수뇌 · 소셜·캘린더·볼트 총괄), `AGENT_META.muse`(뮤엣 · 8호기 · 소셜 동향 조사), `ORG_LEADER_TAGS`(`muse8: '수뇌 총괄'`, `muse: '8호기 · 소셜조사'`). `seed_firestore.py` 정의도 동일하게(실행하지 않음).
+- `invites/muse8_invite.md`: 제목 `# 뮤(\`muse8\`) 오피스 접속 코드 — 2026-12-17`, 표시 이름 뮤·소속 수뇌 총괄·이모지 🖥️, `--say`·curl 예시 author `뮤`, 5분 크론(방법 A-1) 추가. `invites/muse8_watch.py`: `AUTHOR = "뮤"`, `EMOJI = "🖥️"`, 상단 주석. `invites/muse_invite.md`: 소속을 `8호기 · 소셜 동향 조사 (어제 수뇌 교체로 ID가 muse로 변경됨)`로, 옛 `muse8` 파일 경고 문구를 뮤 기준으로.
+- `invites/뮤엣_muse8_초대코드.md`(한글 파일명본)는 2026-12-12 뮤엣 시절 내용이라 이름이 어긋나므로, 최신 `muse8_invite.md`·`muse_invite.md`를 가리키는 안내로 바꿨습니다.
+- 자산 `?v=23-17`(`styles.css`·`app.js`), 캐시 `muse-office-v23-17`.
+
 ## 뮤식 → 뮤직 자리 이름 정정 (2026-12-16 · v23-16)
 
 민수 님 지시(“자리 이름을 뮤직으로 바꿔줘”)에 따라 6호기 자리(`muse6`)의 표시 이름을 `뮤식`에서 **`뮤직`**으로 정정했습니다. `agents/muse6` 문서 `displayName`(백업 `work/office-fix/backup_rename_muse6_261216.json`), `app.js` `AGENT_META.muse6.name`, `seed_firestore.py`, README 표기 반영. 자산 `?v=23-16`, 캐시 `muse-office-v23-16`. 아이콘·역할(`6호기 · 뮤즈`)·순서는 그대로입니다.

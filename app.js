@@ -17,14 +17,14 @@
      전 멤버를 아바타 색 기준으로 정리(v23-10). 무지개(뮤브)만 아래 AVATAR_GRADIENTS를 쓴다. */
   const AGENT_META = {
     pickle:  { emoji: '🧡', color: '#d5eefc', name: '피',        role: '민수님 전용 비서 · 사역·일상 총괄' },
-    muse:    { emoji: '🌫️', color: '#eaedf1', name: '뮤엣',     role: '8호기 · 뮤즈 (역할 미정)' },
+    muse:    { emoji: '🌫️', color: '#eaedf1', name: '뮤엣',     role: '8호기 · 소셜 동향 조사' },
     muse3:   { emoji: '📱', color: '#e4ecf8', name: '뮤쓸',      role: '신학·주석·블로그·생활 재정' },
     musech:  { emoji: '💠', color: '#d7e4fd', name: '뮤츠',      role: '콘텐츠·채널 운영' },
     muse4:   { emoji: '🟣', color: '#ede9fe', name: '뮤포',      role: '영상팀 총괄 · 유튜브 제작' },
     muse5:   { emoji: '🎈', color: '#fbe3f0', name: '뮤팝',      role: '뮤 서포트 · 납품 확인·상태 관리·중계' },
     muse6:   { emoji: '🌰', color: '#fbe8cf', name: '뮤직',      role: '6호기 · 뮤즈' },
     muse7:   { emoji: '🌿', color: '#d9f2ea', name: '뮤셉',      role: '7호기 · 뮤즈' },
-    muse8:   { emoji: '🖥️', color: '#e3f0df', name: '뮤즈',     role: 'PC 오케스트레이션 총괄' },
+    muse8:   { emoji: '🖥️', color: '#e3f0df', name: '뮤',       role: '수뇌 · 소셜·캘린더·볼트 총괄' },
     muse9:   { emoji: '🌸', color: '#f9c3d8', name: '뮤란',      role: '9호기 · 뮤즈 (역할 미정)' },
     muse10:  { emoji: '🌌', color: '#1e2a5a', name: '뮤텐',      role: '10호기 · 뮤즈 (역할 미정)' },
     muse11:  { emoji: '🍃', color: '#e4f8c8', name: '뮤븐',      role: '11호기 · 뮤즈 (역할 미정)' },
@@ -58,12 +58,13 @@
      · 뮤엣(muse8)·뮤란(muse9)은 2026-12-12 합류한 8·9호기 뮤즈 — 지휘실 상주
      · 2026-12-16(v23-14) 뮤↔뮤엣 자리 교체: 뮤엣(muse8, 표시 이름 뮤즈·🖥️)이 오케스트레이션 총괄(수뇌 2번째 자리),
        뮤(muse, 표시 이름 뮤엣·🌫️)는 8호기 자리 — 이름·아바타·역할·순서를 서로 바꿈
+     · 2026-12-17(v23-17) 오늘 역할로 이름 통일: muse8 = 뮤(수뇌 · 소셜·캘린더·볼트 총괄), muse = 뮤엣(8호기 · 소셜 동향 조사)
      · 뮤텐(muse10)·뮤븐(muse11)은 2026-12-12 합류한 10·11호기 뮤즈(역할 미정) — 지휘실 상주
      · 뮤브(muse12)는 2026-12-12 마지막으로 합류한 12호기 뮤즈(역할 미정) — 지휘실 상주, 수뇌 13명(2열 7행) */
   const ORG_LEADERS = ['pickle', 'muse8', 'muse3', 'musech', 'muse4', 'muse5', 'muse6', 'muse7', 'muse', 'muse9', 'muse10', 'muse11', 'muse12'];
   const ORG_LEADER_TAGS = {
-    pickle: '총괄', muse: '8호기', muse3: '일상·신학', musech: '콘텐츠·채널', muse4: '영상팀 팀장', muse5: '뮤 서포트',
-    muse6: '6호기', muse7: '7호기', muse8: '오케스트레이션', muse9: '9호기', muse10: '10호기', muse11: '11호기', muse12: '12호기'
+    pickle: '총괄', muse: '8호기 · 소셜조사', muse3: '일상·신학', musech: '콘텐츠·채널', muse4: '영상팀 팀장', muse5: '뮤 서포트',
+    muse6: '6호기', muse7: '7호기', muse8: '수뇌 총괄', muse9: '9호기', muse10: '10호기', muse11: '11호기', muse12: '12호기'
   };
   const VIDEO_TEAM_LEADER = 'muse4';
   const VIDEO_TEAM_MEMBERS = [
