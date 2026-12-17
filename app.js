@@ -1937,8 +1937,10 @@
      화면에서 깨지지 않게 뮤(muse1)로 풀어서 읽는다(글의 author가 있으면 그 이름이 우선). */
   const AGENT_ALIAS = { muse: 'muse1' };
   function agentOf(id) {
-    var aid = AGENT_ALIAS[id] || id;
     var found = null;
+    state.agents.forEach(function (a) { if (a.id === id) found = a; });
+    if (found) return found;              // 같은 ID 문서가 아직 있으면 그 문서를 먼저 쓴다
+    var aid = AGENT_ALIAS[id] || id;
     state.agents.forEach(function (a) { if (a.id === aid) found = a; });
     if (found) return found;
     var m = AGENT_META[aid] || { emoji: '💬', color: '#e6e9f7', name: aid, role: '' };
