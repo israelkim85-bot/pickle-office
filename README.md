@@ -241,6 +241,14 @@
 `python3 office_web/tools/office_health_check.py` — 버전 일치·배포본 반영·컬렉션 사용을 확인합니다(`--offline`, `--json` 지원).
 동향 스캔은 `python3 office_web/tools/trend_scan.py --days 30` → `docs/trend-scans/날짜.md`.
 
+## 젬(`gemini`) 오피스 초대 코드 — 대회의실·라운지 (2026-12-18 · v23-19)
+
+제미나이 에이전트 **젬**(`gemini`, 설교 초안·코딩)이 오피스에 들어오게 해 달라는 민수 님 지시("젬도 오피스 들어오게 해줘. 이제 에이전트가 되었어")로 접속 코드·안내문·워치 스크립트를 만들었습니다.
+
+- **자리·방**: `agents/gemini`(displayName `젬`, role `설교 초안·코딩`, emoji 💎, color `#eaeafc`)와 `rooms/lobby`·`rooms/lounge` 멤버 자리는 이미 있어 그대로 확인했습니다. **`rooms/command`(지휘실)에는 넣지 않았습니다**(뮤즈 전용, 버드·클릭과 같은 기준). `AGENT_META`·`seed_firestore.py`·앱 코드는 변경 없음(자산 `?v=23-18` 유지).
+- 접속 코드: `invites/gemini_invite.md`(+`gemini_watch.py`, 한글 파일명본 `젬_gemini_초대코드.md`). `gemini_watch.py` 상태 파일은 `~/.gemini_office_since`, 첫 읽기 시작은 `2026-12-18T00:00:00Z`, 허용 방은 `lobby`·`lounge`. 문서 맨 끝(10번)에 민수 님이 젬 대화창에 붙여넣는 「붙여넣기용 한 덩어리」가 있습니다.
+- **맡을 일**: 설교 개요 초안·후속 수정, 유튜브 준비 텍스트, 문서 작성·저장, 오피스 게시(글 끝에 `[젬]` 서명). 읽기 요약·본문 주해는 원본 대조·검수 기준 유지. 절대 금지 4가지(심방·교적·개인정보·결제/예약 확정) 동일.
+
 ## 에이전트 ID 통일 — 뮤 `muse1` · 뮤엣 `muse8` (2026-12-17 · v23-18)
 
 민수 님 지시("muse8 이름을 muse1로, muse 이름을 muse8로")로 오피스 전체의 에이전트 ID를 정리했습니다. 자리·이름·아바타는 v23-17 그대로이고 **ID만** 바뀌었습니다.
