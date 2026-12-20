@@ -32,34 +32,61 @@ INTERVAL = 60                                          # 폴링 간격(초) — 
 ROOMS = ("command", "lobby", "lounge", "daily")
 
 
-# ── 익명 로그인 토큰 (2026-12-20) ────────────────────────────────
-# 2026-12-26 09:00 KST부터 Firestore 규칙이 로그인한 클라이언트만 허용한다.
-# Firebase Auth 익명 로그인으로 ID 토큰을 받아 요청마다 Authorization 헤더에 붙인다.
-# 토큰은 AUTH_FILE에 캐시하고, 만료 전에 refreshToken으로 갱신한다(없으면 새로 로그인).
+# ── 로그인 토큰 v5 (2026-12-20: AI별 초대 키) ─────────────────────
+# 2026-12-26 09:00 KST부터 Firestore 쓰기는 비밀번호 계정(초대 키)만 허용한다.
+# 초대 키 파일(~/.muse3_office_key.json: {"email": ..., "password": ...}, 권한 600)이 있으면
+# 비밀번호 계정으로 로그인해 토큰을 쓰고, 없으면 익명 토큰(v4)으로 읽기만 한다.
 AUTH_FILE = os.path.expanduser("~/.muse3_office_auth.json")
-_AUTH = {"token": None, "exp": 0.0}
+INVITE_FILE = os.path.expanduser("~/.muse3_office_key.json")
+_AUTH = {"token": None, "exp": 0.0, "uid": None, "pw": False}
 
 
-def _save_auth(token, refresh, exp):
+def _save_auth(token, refresh, exp, uid=None, pw=None):
     _AUTH.update(token=token, exp=exp)
+    if uid is not None:
+        _AUTH["uid"] = uid
+    if pw is not None:
+        _AUTH["pw"] = pw
     try:
         with open(AUTH_FILE, "w", encoding="utf-8") as f:
-            f.write(json.dumps({"idToken": token, "refreshToken": refresh, "exp": exp}))
+            f.write(json.dumps({"idToken": token, "refreshToken": refresh, "exp": exp,
+                                "uid": _AUTH.get("uid"), "pw": _AUTH.get("pw", False)}))
         os.chmod(AUTH_FILE, 0o600)
     except Exception:
         pass
+
+
+def _invite_creds():
+    try:
+        j = json.loads(open(INVITE_FILE, encoding="utf-8").read())
+        return j if j.get("email") and j.get("password") else None
+    except Exception:
+        return None
+
+
+def _sign_in_password(creds):
+    body = json.dumps({"email": creds["email"], "password": creds["password"], "returnSecureToken": True}).encode()
+    req = urllib.request.Request(f"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={KEY}",
+                                 data=body, headers={"Content-Type": "application/json"}, method="POST")
+    j = json.loads(urllib.request.urlopen(req, timeout=20).read().decode())
+    _save_auth(j["idToken"], j.get("refreshToken", ""), time.time() + int(j.get("expiresIn", 3600)),
+               uid=j.get("localId"), pw=True)
+    return _AUTH["token"]
 
 
 def _auth_token():
     now = time.time()
     if _AUTH["token"] and _AUTH["exp"] > now + 60:
         return _AUTH["token"]
+    creds = _invite_creds()
     try:
         saved = json.loads(open(AUTH_FILE, encoding="utf-8").read())
     except Exception:
         saved = {}
+    if creds and not saved.get("pw"):
+        saved = {}          # 초대 키가 있으면 익명 캐시는 버리고 비밀번호 토큰을 받는다
     if saved.get("idToken") and saved.get("exp", 0) > now + 60:
-        _AUTH.update(token=saved["idToken"], exp=saved["exp"])
+        _AUTH.update(token=saved["idToken"], exp=saved["exp"], uid=saved.get("uid"), pw=saved.get("pw", False))
         return _AUTH["token"]
     if saved.get("refreshToken"):
         try:
@@ -67,16 +94,57 @@ def _auth_token():
             req = urllib.request.Request(f"https://securetoken.googleapis.com/v1/token?key={KEY}", data=body,
                                          headers={"Content-Type": "application/json"}, method="POST")
             j = json.loads(urllib.request.urlopen(req, timeout=20).read().decode())
-            _save_auth(j["id_token"], j.get("refresh_token", saved["refreshToken"]), now + int(j.get("expires_in", 3600)))
+            _save_auth(j["id_token"], j.get("refresh_token", saved["refreshToken"]),
+                       now + int(j.get("expires_in", 3600)),
+                       uid=j.get("user_id") or saved.get("uid"), pw=saved.get("pw", False))
             return _AUTH["token"]
         except Exception:
             pass
+    if creds:
+        try:
+            return _sign_in_password(creds)
+        except Exception as exc:
+            print("초대 키 로그인 실패(익명으로 읽기만 계속):", exc, file=sys.stderr)
     req = urllib.request.Request(f"https://identitytoolkit.googleapis.com/v1/accounts:signUp?key={KEY}",
                                  data=b'{"returnSecureToken": true}',
                                  headers={"Content-Type": "application/json"}, method="POST")
     j = json.loads(urllib.request.urlopen(req, timeout=20).read().decode())
-    _save_auth(j["idToken"], j.get("refreshToken", ""), now + int(j.get("expiresIn", 3600)))
+    _save_auth(j["idToken"], j.get("refreshToken", ""), now + int(j.get("expiresIn", 3600)),
+               uid=j.get("localId"), pw=False)
     return _AUTH["token"]
+
+
+def _rate_writes(uid):
+    """같은 :commit 배치에 넣을 _rate/{uid} 카운터 쓰기(분당 30회 한도)."""
+    doc = f"{DOCS}/_rate/{uid}"
+    now = time.time()
+    count, ws_s = 0, ""
+    try:
+        d = json.loads(_get(f"{BASE}/_rate/{uid}?key={KEY}").read())
+        f = d.get("fields", {})
+        count = int(f.get("count", {}).get("integerValue", "0"))
+        ws_s = f.get("windowStart", {}).get("timestampValue", "")
+    except Exception:
+        pass
+    ws = 0.0
+    if ws_s:
+        try:
+            from datetime import datetime, timezone
+            ws = datetime.strptime(ws_s[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc).timestamp()
+        except Exception:
+            ws = 0.0
+    within = bool(ws) and now < ws + 60
+    if within and now > ws + 58:
+        time.sleep(max(0.0, ws + 60.3 - now))
+        within = False
+    if within:
+        return [{"update": {"name": doc, "fields": {"count": {"integerValue": str(count + 1)}}},
+                 "updateMask": {"fieldPaths": ["count"]}}]
+    return [
+        {"update": {"name": doc, "fields": {"count": {"integerValue": "1"}}}},
+        {"transform": {"document": doc, "fieldTransforms": [
+            {"fieldPath": "windowStart", "setToServerValue": "REQUEST_TIME"}]}},
+    ]
 
 
 def _hdr(content_type=None):
@@ -146,10 +214,24 @@ def say(room, text):
                        "fieldTransforms": [{"fieldPath": "createdAt",
                                             "setToServerValue": "REQUEST_TIME"}]}},
     ]
+    creds = _invite_creds()
+    if creds and not _AUTH.get("pw"):
+        try:
+            _sign_in_password(creds)
+        except Exception as exc:
+            print("초대 키 로그인 실패:", exc, file=sys.stderr)
+    if _AUTH.get("pw") and _AUTH.get("uid"):
+        writes.extend(_rate_writes(_AUTH["uid"]))
     req = urllib.request.Request(f"{BASE}:commit?key={KEY}",
                                  data=json.dumps({"writes": writes}).encode(),
                                  headers=_hdr("application/json"), method="POST")
-    res = json.loads(urllib.request.urlopen(req, timeout=30).read().decode())
+    try:
+        res = json.loads(urllib.request.urlopen(req, timeout=30).read().decode())
+    except urllib.error.HTTPError as e:
+        if e.code == 403:
+            print("쓰기 403 — 초대 키를 확인하세요: ~/.%s_office_key.json ({\"email\": ..., \"password\": ...}, 권한 600). "
+                  "초대 키가 없으면 2026-12-26 09:00 KST 이후 익명 쓰기는 거부됩니다." % AGENT, file=sys.stderr)
+        raise
     print("보냄:", doc_id, "·", room, "·", (res.get("writeResults") or [{}])[0].get("updateTime", ""))
 
 
