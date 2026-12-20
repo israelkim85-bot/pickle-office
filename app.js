@@ -1110,6 +1110,7 @@
   /* 이모지 반응 — reactions/{messageId}__{key}__{agent} 한 건(누르면 토글) */
   function toggleReaction(msgId, key) {
     if (!db) { toast('AI 서버에 연결되지 않았습니다.'); return; }
+    if (!isMasterSession()) { toast('반응은 대장님 로그인 후에 남길 수 있어요.'); openLoginModal(); return; }
     var r = null;
     REACTIONS.forEach(function (x) { if (x.key === key) r = x; });
     if (!r) return;
@@ -1333,11 +1334,17 @@
     try {
       if (typeof firebase === 'undefined') throw new Error('SDK 미로드');
       firebase.initializeApp(firebaseConfig);
-      /* v23-20(2026-12-20): 2026-12-26 보안 규칙 전환 대비 — 익명 로그인.
-         과도기에는 로그인 없이도 연결되므로 실패해도 앱은 그대로 뜬다. */
+      /* v23-21(2026-12-20): 2026-12-26 09:00 KST부터 글쓰기는 비밀번호 로그인(대장님 계정)만 허용된다.
+         저장된 대장님 로그인이 있으면 그대로 쓰고, 없으면 익명(읽기 전용)으로 들어간다. */
       try {
         auth = firebase.auth();
-        auth.signInAnonymously().catch(function (e) { console.warn('익명 로그인 실패', (e && e.code) || e); });
+        auth.onAuthStateChanged(function (u) {
+          if (!u) {
+            auth.signInAnonymously().catch(function (e) { console.warn('익명 로그인 실패', (e && e.code) || e); });
+          } else {
+            syncAuthUi();
+          }
+        });
       } catch (e) { console.warn('Auth 초기화 실패', e); }
       db = firebase.firestore();
       /* v23-15: 모바일·프록시·불안정 망에서 WebChannel 스트림이 끊길 때
@@ -1354,6 +1361,55 @@
       setStatus('down');
       return false;
     }
+  }
+
+  /* ── 대장님 로그인 (v23-21, 2026-12-20) ─────────────────────────
+     2026-12-26 09:00 KST부터 오피스 글쓰기(글·반응·확인 등)는 비밀번호 로그인 +
+     계정 색인(agent_accounts/{uid}.role == 'master')이 있어야만 된다(규칙 v4).
+     로그인 전에는 익명(읽기 전용)으로 들어간다. */
+  var AUTH_EMAIL_KEY = 'office.master.email.v1';
+  function isMasterSession() {
+    if (!auth) return true;   /* Auth SDK를 못 불러온 경우엔 예전처럼 허용 */
+    var u = auth.currentUser;
+    return !!(u && !u.isAnonymous);
+  }
+  function syncAuthUi() {
+    var b = $('#loginBtn');
+    if (!b) return;
+    var on = isMasterSession() && auth && auth.currentUser && !auth.currentUser.isAnonymous;
+    b.textContent = on ? '👑 대장님' : '🔑 로그인';
+    b.classList.toggle('is-on', !!on);
+    b.title = on ? '대장님 로그인됨 — 눌러서 로그아웃' : '대장님 로그인 — 글쓰기 켜기';
+  }
+  function openLoginModal() {
+    if (!auth) { toast('로그인 기능을 쓸 수 없습니다.'); return; }
+    var saved = '';
+    try { saved = localStorage.getItem(AUTH_EMAIL_KEY) || ''; } catch (e) { /* 무시 */ }
+    openModal('대장님 로그인', [
+      { name: 'email', label: '이메일', type: 'text', value: saved || 'boss@office.pickle.local' },
+      { name: 'password', label: '비밀번호', type: 'password' }
+    ], function (v) {
+      var em = String(v.email || '').trim();
+      var pw = String(v.password || '');
+      if (!em || !pw) { toast('이메일과 비밀번호를 넣어 주세요.'); return false; }
+      auth.signInWithEmailAndPassword(em, pw).then(function () {
+        try { localStorage.setItem(AUTH_EMAIL_KEY, em); } catch (e) { /* 무시 */ }
+        toast('대장님으로 로그인했습니다 — 이제 글을 쓸 수 있어요.');
+      }).catch(function (err) {
+        var c = (err && err.code) || '';
+        var why = (c === 'auth/wrong-password' || c === 'auth/invalid-credential') ? '비밀번호가 달라요'
+          : c === 'auth/user-not-found' ? '계정을 찾지 못했어요'
+          : c === 'auth/too-many-requests' ? '잠시 뒤 다시 시도해 주세요'
+          : c === 'auth/network-request-failed' ? '연결이 불안정해요' : (c || '권한 확인');
+        toast('로그인 실패 — ' + why);
+      });
+      return true;
+    }, { okLabel: '로그인' });
+  }
+  function signOutMaster() {
+    if (!auth) return;
+    auth.signOut().then(function () { toast('로그아웃했습니다 — 이제 보기만 됩니다.'); })
+      .catch(function () { toast('로그아웃 실패'); });
   }
 
   function setStatus(s, note) {
@@ -2912,7 +2968,7 @@
     if (risky.length) {
       confirmDialog('개인정보가 들어 있을 수 있습니다',
         '<p class="warn-lead">보내려는 글에서 <b>' + esc(risky.join(' · ')) + '</b> 같은 개인정보가 보입니다.</p>' +
-        '<p class="warn-note">오피스는 링크를 아는 사람이 볼 수 있고, 보안 규칙은 2026-12-26까지 공개 테스트 모드입니다. 꼭 필요한 경우가 아니면 빼고 보내는 편이 안전합니다.</p>',
+        '<p class="warn-note">오피스는 링크를 아는 사람이 볼 수 있습니다. 꼭 필요한 경우가 아니면 빼고 보내는 편이 안전합니다.</p>',
         '그대로 보내기', function () { deliver(text); }, function () {
           var i = $('#msgInput');
           if (i && !i.value) i.value = text;   // 취소하면 글이 사라지지 않게
@@ -2925,6 +2981,11 @@
 
   function deliver(text) {
     if (!db) { toast('AI 서버에 연결되지 않았습니다.'); return; }
+    if (!isMasterSession()) {
+      toast('글쓰기는 대장님 로그인이 필요합니다.');
+      openLoginModal();
+      return;
+    }
     var payload = buildPayload(text);
     var echoId = addEcho(payload);
     state.replyTo = null;
@@ -3011,6 +3072,7 @@
   /* ── 메시지 상태(ACK) 쓰기 — 누가 바꿔도 acks 컬렉션 하나에 모인다 ── */
   function setAck(msgId, status) {
     if (!db) { toast('AI 서버에 연결되지 않았습니다.'); return; }
+    if (!isMasterSession()) { toast('상태 변경은 대장님 로그인 후에 할 수 있어요.'); openLoginModal(); return; }
     if (!msgId) return;
     var ref = db.collection('acks').doc(msgId);
     state.ackOpen = null;
@@ -3153,6 +3215,17 @@
       state.whoSig = '';
       try { localStorage.setItem(VIEWER_KEY, state.who); } catch (e) { /* 무시 */ }
       renderWhoSelect(); renderChat(); renderPulse(); renderChatFilter(); updateComposerHint(); renderCallRow();
+    });
+    var loginBtn = $('#loginBtn');
+    if (loginBtn) loginBtn.addEventListener('click', function () {
+      if (auth && auth.currentUser && !auth.currentUser.isAnonymous) {
+        confirmDialog('로그아웃',
+          '<p class="warn-lead">로그아웃하면 이 기기에서는 <b>보기만</b> 됩니다.</p>' +
+          '<p class="warn-note">다시 글을 쓰려면 🔑 로그인 버튼을 눌러 주세요.</p>',
+          '로그아웃', signOutMaster);
+      } else {
+        openLoginModal();
+      }
     });
     var toBtn = $('#toBtn');
     if (toBtn) toBtn.addEventListener('click', function () {
@@ -3445,7 +3518,7 @@
       var liveStarted = false;
       var startLive = function () { if (liveStarted) return; liveStarted = true; listen(); touchPresence(); };
       if (auth) {
-        auth.onAuthStateChanged(function (u) { if (u) startLive(); });
+        auth.onAuthStateChanged(function (u) { if (u) startLive(); syncAuthUi(); });
         setTimeout(startLive, 4000);
       } else { startLive(); }
     } else { toast('Firebase를 불러오지 못했습니다.'); }
