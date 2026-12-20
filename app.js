@@ -1328,10 +1328,17 @@
 
   /* ── Firebase ── */
   var db = null;
+  var auth = null;
   function initFirebase() {
     try {
       if (typeof firebase === 'undefined') throw new Error('SDK 미로드');
       firebase.initializeApp(firebaseConfig);
+      /* v23-20(2026-12-20): 2026-12-26 보안 규칙 전환 대비 — 익명 로그인.
+         과도기에는 로그인 없이도 연결되므로 실패해도 앱은 그대로 뜬다. */
+      try {
+        auth = firebase.auth();
+        auth.signInAnonymously().catch(function (e) { console.warn('익명 로그인 실패', (e && e.code) || e); });
+      } catch (e) { console.warn('Auth 초기화 실패', e); }
       db = firebase.firestore();
       /* v23-15: 모바일·프록시·불안정 망에서 WebChannel 스트림이 끊길 때
          Long-Polling으로 자동 전환되게 한다(다른 설정은 건드리지 않음). */
@@ -3432,7 +3439,16 @@
     renderBudget(); renderMentionChip(); renderReplyBar(); renderPulse(); renderToRow();
     renderPresence(); renderMentionPicks(); updateComposerHint(); renderCallRow(); renderStopBanner();
     renderCheckins();
-    if (initFirebase()) { listen(); touchPresence(); } else { toast('Firebase를 불러오지 못했습니다.'); }
+    if (initFirebase()) {
+      /* v23-20: 익명 로그인 토큰이 붙은 뒤에 실시간 연결을 연다. 과도기(2026-12-26 전)에는
+         4초 안에 로그인이 끝나지 않아도 기존처럼 연결해 두었다가, 토큰이 오면 그대로 이어 간다. */
+      var liveStarted = false;
+      var startLive = function () { if (liveStarted) return; liveStarted = true; listen(); touchPresence(); };
+      if (auth) {
+        auth.onAuthStateChanged(function (u) { if (u) startLive(); });
+        setTimeout(startLive, 4000);
+      } else { startLive(); }
+    } else { toast('Firebase를 불러오지 못했습니다.'); }
 
     window.addEventListener('online', function () {
       if (db) setStatus('connecting');
