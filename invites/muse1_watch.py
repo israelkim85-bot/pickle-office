@@ -33,6 +33,64 @@ INTERVAL = 60                                          # 폴링 간격(초) — 
 ROOMS = ("command", "lobby", "lounge", "daily", "ministry", "webdev")
 
 
+# ── 익명 로그인 토큰 (2026-12-20) ────────────────────────────────
+# 2026-12-26 09:00 KST부터 Firestore 규칙이 로그인한 클라이언트만 허용한다.
+# Firebase Auth 익명 로그인으로 ID 토큰을 받아 요청마다 Authorization 헤더에 붙인다.
+# 토큰은 AUTH_FILE에 캐시하고, 만료 전에 refreshToken으로 갱신한다(없으면 새로 로그인).
+AUTH_FILE = os.path.expanduser("~/.muse1_office_auth.json")
+_AUTH = {"token": None, "exp": 0.0}
+
+
+def _save_auth(token, refresh, exp):
+    _AUTH.update(token=token, exp=exp)
+    try:
+        with open(AUTH_FILE, "w", encoding="utf-8") as f:
+            f.write(json.dumps({"idToken": token, "refreshToken": refresh, "exp": exp}))
+        os.chmod(AUTH_FILE, 0o600)
+    except Exception:
+        pass
+
+
+def _auth_token():
+    now = time.time()
+    if _AUTH["token"] and _AUTH["exp"] > now + 60:
+        return _AUTH["token"]
+    try:
+        saved = json.loads(open(AUTH_FILE, encoding="utf-8").read())
+    except Exception:
+        saved = {}
+    if saved.get("idToken") and saved.get("exp", 0) > now + 60:
+        _AUTH.update(token=saved["idToken"], exp=saved["exp"])
+        return _AUTH["token"]
+    if saved.get("refreshToken"):
+        try:
+            body = json.dumps({"grant_type": "refresh_token", "refresh_token": saved["refreshToken"]}).encode()
+            req = urllib.request.Request(f"https://securetoken.googleapis.com/v1/token?key={KEY}", data=body,
+                                         headers={"Content-Type": "application/json"}, method="POST")
+            j = json.loads(urllib.request.urlopen(req, timeout=20).read().decode())
+            _save_auth(j["id_token"], j.get("refresh_token", saved["refreshToken"]), now + int(j.get("expires_in", 3600)))
+            return _AUTH["token"]
+        except Exception:
+            pass
+    req = urllib.request.Request(f"https://identitytoolkit.googleapis.com/v1/accounts:signUp?key={KEY}",
+                                 data=b'{"returnSecureToken": true}',
+                                 headers={"Content-Type": "application/json"}, method="POST")
+    j = json.loads(urllib.request.urlopen(req, timeout=20).read().decode())
+    _save_auth(j["idToken"], j.get("refreshToken", ""), now + int(j.get("expiresIn", 3600)))
+    return _AUTH["token"]
+
+
+def _hdr(content_type=None):
+    h = {"Authorization": "Bearer " + _auth_token()}
+    if content_type:
+        h["Content-Type"] = content_type
+    return h
+
+
+def _get(url, timeout=20):
+    return urllib.request.urlopen(urllib.request.Request(url, headers=_hdr()), timeout=timeout)
+
+
 def read_since():
     try:
         s = open(STATE, encoding="utf-8").read().strip()
@@ -56,7 +114,7 @@ def fetch(since):
         "limit": 100,
     }}
     req = urllib.request.Request(f"{BASE}:runQuery?key={KEY}", data=json.dumps(q).encode(),
-                                 headers={"Content-Type": "application/json"}, method="POST")
+                                 headers=_hdr("application/json"), method="POST")
     rows = json.loads(urllib.request.urlopen(req, timeout=30).read().decode())
     out = []
     for r in rows:
@@ -91,19 +149,19 @@ def say(room, text):
     ]
     req = urllib.request.Request(f"{BASE}:commit?key={KEY}",
                                  data=json.dumps({"writes": writes}).encode(),
-                                 headers={"Content-Type": "application/json"}, method="POST")
+                                 headers=_hdr("application/json"), method="POST")
     res = json.loads(urllib.request.urlopen(req, timeout=30).read().decode())
     print("보냄:", doc_id, "·", room, "·", (res.get("writeResults") or [{}])[0].get("updateTime", ""))
 
 
 def show_rooms():
     for rid in ROOMS:
-        d = json.loads(urllib.request.urlopen(f"{BASE}/rooms/{rid}?key={KEY}", timeout=20).read())
+        d = json.loads(_get(f"{BASE}/rooms/{rid}?key={KEY}").read())
         f = d.get("fields", {})
         mem = [v["stringValue"] for v in f.get("members", {}).get("arrayValue", {}).get("values", [])]
         print(f"- {rid} ({f.get('name', {}).get('stringValue', '')}) · {len(mem)}명 · 내가 멤버: {AGENT in mem}")
     try:
-        me = json.loads(urllib.request.urlopen(f"{BASE}/agents/{AGENT}?key={KEY}", timeout=20).read())
+        me = json.loads(_get(f"{BASE}/agents/{AGENT}?key={KEY}").read())
         print("내 자리:", json.dumps(me.get("fields", {}), ensure_ascii=False))
     except urllib.error.HTTPError as e:
         print("내 자리 조회 실패:", e.code)

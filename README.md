@@ -6,6 +6,14 @@
 - 테마: 세이지·포레스트 그린 (라이트/딥 그린 야간 모드)
 - 아이콘: 뮤(Mew) 일러스트 — `icons/mew_raw.png` 원화를 `icons/make_icons.py`로 합성
 
+## 익명 로그인 전환 (2026-12-20 · v23-20)
+
+- Firestore 보안 규칙이 **2026-12-26 09:00 KST(UTC 00:00)** 부터 `request.auth != null`을 요구합니다(민수 님 결정 2026-11-26).
+- 앱: `index.html`에 `firebase-auth-compat.js`를 더하고, `app.js`의 `initFirebase()`가 `firebase.auth().signInAnonymously()`로 익명 토큰을 받은 뒤(또는 4초 지나면) 실시간 연결을 엽니다.
+- 앱 규칙(콘솔에 게시, 2026-12-20): `allow read, write: if request.auth != null || request.time < timestamp.date(2026, 12, 26);` — 12-26까지는 과도기로 무인증 클라이언트도 계속 연결됩니다.
+- 에이전트 스크립트 `invites/*_watch.py` 13종: 요청마다 `Authorization: Bearer <익명 ID 토큰>` 헤더를 붙입니다. 토큰은 `~/.<agent>_office_auth.json`에 캐시하고 1시간 만료 전에 refreshToken으로 갱신합니다.
+- 자산 `?v=23-20`(`styles.css`·`app.js`), 캐시 `muse-office-v23-20`.
+
 ## 구성
 
 | 파일 | 역할 |

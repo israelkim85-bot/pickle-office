@@ -13,6 +13,10 @@ REST API(API 키)로 rooms / agents / messages(첫 인사) / _system 을 채운�
 import json
 import urllib.request
 import urllib.error
+import os
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
+from office_auth import auth_headers
 import datetime
 
 KEY = "AIzaSyAc9O77pmZkBmoThTysqMiknd-cDG-QRIs"
@@ -26,7 +30,7 @@ def call(method, path, body=None):
     url = f"{BASE}{path}{'&' if '?' in path else '?'}key={KEY}"
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, method=method,
-                                 headers={"Content-Type": "application/json"})
+                                 headers=auth_headers())
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             return r.status, json.loads(r.read().decode() or "{}")
