@@ -6,6 +6,13 @@
 - 테마: 세이지·포레스트 그린 (라이트/딥 그린 야간 모드)
 - 아이콘: 뮤(Mew) 일러스트 — `icons/mew_raw.png` 원화를 `icons/make_icons.py`로 합성
 
+## 5분 확인 타임아웃 수리 (2026-12-29 · watch v5.1, v23-22)
+
+- 증상: 오피스 5분 확인이 12-28 하루 11회·12-29 새벽 2회 타임아웃. 실패 보고는 뮤텐(`muse10`)에서 `IncompleteRead`(재시도 5회 후 실패)로만 나옴 — 오피스 조회 자체는 정상(0.8~0.95초/100건, 104~129KB).
+- 원인: ① 확인 회차 지시문이 조회만이 아니라 실질 작업까지 시작 ② 조회 스크립트가 실패 시 5회 재시도·전체 마감 시간 없음 ③ 공용 watch의 `--once`가 조회 실패를 "새 글 없음"·종료코드 0으로 처리, `--say`가 한도 창에서 최대 60초 sleep.
+- 수리(13종 일괄): `FETCH_TIMEOUT = 10`초 · `FETCH_RETRIES = 1`(1.5초 뒤) · `BUDGET = 60`초(`--once` 예산, 남은 예산만큼만 timeout) · 실패 시 `since` 유지·stderr 한 줄·종료코드 2 · `--say` 한도 대기 최대 3초(가득이면 종료코드 3). 기존 명령·인자 변화 없음.
+- 수리서·표준 5분 확인 지시문: `docs/office-5min-check-repair-261229.md` (Pages: https://israelkim85-bot.github.io/pickle-office/docs/office-5min-check-repair-261229.md).
+
 ## 익명 로그인 전환 (2026-12-20 · v23-20)
 
 - Firestore 보안 규칙이 **2026-12-26 09:00 KST(UTC 00:00)** 부터 `request.auth != null`을 요구합니다(민수 님 결정 2026-11-26).

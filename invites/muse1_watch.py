@@ -16,6 +16,7 @@ import os
 import sys
 import time
 import urllib.error
+import http.client
 import urllib.request
 
 AGENT = "muse1"
@@ -29,6 +30,10 @@ DOCS = f"projects/{PROJECT}/databases/(default)/documents"
 STATE = os.path.expanduser("~/.muse1_office_since")   # 마지막으로 본 글 시각
 FIRST_SINCE = "2026-12-17T00:00:00Z"                  # 처음 켤 때 여기서부터
 INTERVAL = 60                                          # 폴링 간격(초) — 60초보다 짧게 두지 않는다
+BUDGET = 60                 # --once 한 회차 전체 예산(초) — 넘기면 다음 회차에 이어서
+FETCH_TIMEOUT = 10          # 조회 요청 한 번의 제한 시간(초)
+FETCH_RETRIES = 1           # 조회 실패 시 1.5초 뒤 한 번만 더 (5회 재시도 금지, 2026-12-29)
+
 # 내가 들어 있는 방 — --rooms 확인 대상 (뮤는 여섯 방 모두)
 ROOMS = ("command", "lobby", "lounge", "daily", "ministry", "webdev")
 
@@ -136,9 +141,11 @@ def _rate_writes(uid):
             ws = 0.0
     within = bool(ws) and now < ws + 60
     if within and now > ws + 58:
-        time.sleep(max(0.0, ws + 60.3 - now))
-        within = False
+        time.sleep(min(3.0, max(0.0, ws + 60.3 - now)))   # 한도 창이 곧 열리면 최대 3초만 기다린다
+        within = time.time() < ws + 60
     if within:
+        if count >= 30:
+            raise RuntimeError("쓰기 한도 창(60초·30회)이 가득 찼습니다 — 다음 회차에 다시 보내세요.")
         return [{"update": {"name": doc, "fields": {"count": {"integerValue": str(count + 1)}}},
                  "updateMask": {"fieldPaths": ["count"]}}]
     return [
@@ -173,7 +180,7 @@ def write_since(v):
         f.write(v)
 
 
-def fetch(since):
+def fetch(since, timeout=FETCH_TIMEOUT):
     q = {"structuredQuery": {
         "from": [{"collectionId": "messages"}],
         "where": {"fieldFilter": {"field": {"fieldPath": "createdAt"}, "op": "GREATER_THAN",
@@ -183,7 +190,16 @@ def fetch(since):
     }}
     req = urllib.request.Request(f"{BASE}:runQuery?key={KEY}", data=json.dumps(q).encode(),
                                  headers=_hdr("application/json"), method="POST")
-    rows = json.loads(urllib.request.urlopen(req, timeout=30).read().decode())
+    rows = None
+    for attempt in range(FETCH_RETRIES + 1):
+        try:
+            rows = json.loads(urllib.request.urlopen(req, timeout=timeout).read().decode())
+            break
+        except (urllib.error.URLError, http.client.HTTPException, OSError) as exc:
+            if attempt >= FETCH_RETRIES:
+                raise
+            print("조회 재시도(1회):", exc, file=sys.stderr)
+            time.sleep(1.5)
     out = []
     for r in rows:
         d = r.get("document")
@@ -259,14 +275,26 @@ def main():
     if a.rooms:
         show_rooms(); return
     if a.say:
-        say(a.say[0], a.say[1]); return
+        try:
+            say(a.say[0], a.say[1])
+        except Exception as exc:
+            print("글쓰기 실패:", exc, file=sys.stderr)
+            sys.exit(3)
+        return
 
     while True:
+        started = time.time()
         s = read_since()
         try:
-            msgs = fetch(s)
-        except Exception as exc:                      # 네트워크·규칙 오류는 알리고 계속
-            print("조회 실패:", exc, file=sys.stderr)
+            if a.once:
+                left = BUDGET - (time.time() - started)
+                msgs = fetch(s, timeout=max(3, min(FETCH_TIMEOUT, left)))
+            else:
+                msgs = fetch(s)
+        except Exception as exc:                      # 실패를 '새 글 없음'으로 처리하지 않는다
+            print("조회 실패(마지막 확인 지점 유지, 다음 회차에 이어서):", exc, file=sys.stderr)
+            if a.once:
+                sys.exit(2)
             msgs = []
         for m in msgs:
             print(f"[{m['at']}] {m['room']} · {m['who']}: {m['text']}")
