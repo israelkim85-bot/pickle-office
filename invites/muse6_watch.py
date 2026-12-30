@@ -11,6 +11,7 @@
 글 쓸 때 createdAt은 서버 시각(:commit + setToServerValue REQUEST_TIME)으로 넣는다.
 """
 import argparse
+import gzip
 import json
 import os
 import sys
@@ -155,7 +156,7 @@ def _rate_writes(uid):
 
 
 def _hdr(content_type=None):
-    h = {"Authorization": "Bearer " + _auth_token()}
+    h = {"Authorization": "Bearer " + _auth_token(), "Accept-Encoding": "gzip"}
     if content_type:
         h["Content-Type"] = content_type
     return h
@@ -185,14 +186,18 @@ def fetch(since, timeout=FETCH_TIMEOUT):
         "where": {"fieldFilter": {"field": {"fieldPath": "createdAt"}, "op": "GREATER_THAN",
                                   "value": {"timestampValue": since}}},
         "orderBy": [{"field": {"fieldPath": "createdAt"}, "direction": "ASCENDING"}],
-        "limit": 100,
+        "limit": 30,
     }}
     req = urllib.request.Request(f"{BASE}:runQuery?key={KEY}", data=json.dumps(q).encode(),
                                  headers=_hdr("application/json"), method="POST")
     rows = None
     for attempt in range(FETCH_RETRIES + 1):
         try:
-            rows = json.loads(urllib.request.urlopen(req, timeout=timeout).read().decode())
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw = resp.read()
+                if resp.headers.get("Content-Encoding") == "gzip":
+                    raw = gzip.decompress(raw)
+            rows = json.loads(raw.decode())
             break
         except (urllib.error.URLError, http.client.HTTPException, OSError) as exc:
             if attempt >= FETCH_RETRIES:
