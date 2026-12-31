@@ -146,6 +146,7 @@
   /* ── v20: 지시함 · 완료 필터 · 소통 지표 ──
      · 메시지에 `to`(지시 받을 에이전트 ID, 배열도 허용)나 `assignee`가 있으면 그 사람 앞 지시다.
      · 필터는 모두 기기에 이미 받아 둔 메시지·상태로만 계산한다(추가 읽기 0). */
+  const ROOM_KEY = 'office.room.v1';   /* v23-23(2026-12-31): 마지막으로 보던 방을 기기에 기억 — 다시 열면 그 방으로 시작 */
   const VIEWER_KEY = 'office.viewer.v2';   /* 이 화면에서 '나'로 볼 에이전트 — v23-14: 기기에 남은 옛 선택(v1)을 버리고 대장님 기본값으로 시작 */
   const SILENT_MS = 6 * 60 * 60 * 1000;    // 이 시간 넘게 글을 안 남긴 멤버 = 조용한 뮤즈
   const FLOW_MS = 60 * 60 * 1000;          // 최근 1시간 = 대화가 도는지 보는 창
@@ -2940,6 +2941,7 @@
 
   function setRoom(room) {
     state.room = room;
+    try { localStorage.setItem(ROOM_KEY, room); } catch (e) { /* 무시 */ }
     state.ackOpen = null;
     if (state.inboxOn) state.inboxOn = false;   // 방을 직접 고르면 그 방 전체를 보여 준다
     if (state.replyTo && state.replyTo.roomId !== room) { state.replyTo = null; renderReplyBar(); }
@@ -3506,6 +3508,10 @@
       if (viewer) state.who = viewer;
       var myst = localStorage.getItem(PRESENCE_KEY);
       if (myst) state.myStatus = myst;
+      /* v23-23: 지난번 보던 방으로 시작. 저장값이 없으면 요즘 글이 오가는 지휘실(command)로 연다
+         (기본 'lobby'는 12-20 이후 조용해서, 기기 캐시 300건이 최근 글로 채워지면 빈 방처럼 보였다). */
+      var savedRoom = localStorage.getItem(ROOM_KEY);
+      state.room = savedRoom || 'command';
     } catch (e) { /* 무시 */ }
     renderRoomMeta(); renderRoomPeople(); renderSubtabs(); renderChat(); renderAgents(); renderFloor();
     renderDashboard(); renderCalendar(); renderLimits(); renderArchive(); renderMemos();
