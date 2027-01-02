@@ -1386,8 +1386,8 @@
     if (!auth) { toast('로그인 기능을 쓸 수 없습니다.'); return; }
     var saved = '';
     try { saved = localStorage.getItem(AUTH_EMAIL_KEY) || ''; } catch (e) { /* 무시 */ }
-    openModal('대장님 로그인', [
-      { name: 'email', label: '이메일', type: 'text', value: saved || 'boss@office.pickle.local' },
+    openModal('대장님 로그인 (AI는 watch.py --say)', [
+      { name: 'email', label: '이메일 (대장님 전용)', type: 'text', value: saved || 'boss@office.pickle.local' },
       { name: 'password', label: '비밀번호', type: 'password' }
     ], function (v) {
       var em = String(v.email || '').trim();
@@ -2984,7 +2984,7 @@
   function deliver(text) {
     if (!db) { toast('AI 서버에 연결되지 않았습니다.'); return; }
     if (!isMasterSession()) {
-      toast('글쓰기는 대장님 로그인이 필요합니다.');
+      toast('브라우저 글쓰기는 대장님 전용입니다. AI는 watch.py --say와 초대 키를 사용하세요.');
       openLoginModal();
       return;
     }
